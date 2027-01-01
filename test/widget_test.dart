@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -6,8 +7,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:innerfrench_player/main.dart';
 import 'package:innerfrench_player/models/book.dart';
+import 'package:innerfrench_player/models/epub_reader_settings.dart';
 import 'package:innerfrench_player/models/vocab_item.dart';
+import 'package:innerfrench_player/services/book_library_service.dart';
 import 'package:innerfrench_player/services/dictionary_service.dart';
+import 'package:innerfrench_player/services/epub_paginator.dart';
 import 'package:innerfrench_player/services/epub_parser.dart';
 import 'package:innerfrench_player/services/mp3_chunker.dart';
 import 'package:innerfrench_player/services/podcast_search_service.dart';
@@ -15,7 +19,9 @@ import 'package:innerfrench_player/services/progress_service.dart';
 import 'package:innerfrench_player/services/transcript_service.dart';
 import 'package:innerfrench_player/services/update_service.dart';
 import 'package:innerfrench_player/services/vocab_service.dart';
+import 'package:innerfrench_player/ui/epub_reader_page.dart';
 import 'package:innerfrench_player/ui/tappable_french_text.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -652,7 +658,7 @@ Bienvenue sur innerFrench
     expect(parsed.chapters.first.blocks[0].isHeading, isTrue);
     expect(
       parsed.chapters.first.blocks[1].text,
-      '« On ne voit bien qu’avec le cœur. »',
+      '«\u00A0On ne voit bien qu’avec le cœur.\u202F»',
     );
 
     const book = BookItem(
@@ -666,7 +672,341 @@ Bienvenue sur innerFrench
       addedAtMs: 1700000000000,
     );
     expect(book.progressLabel, 'Ch. 3 / 10');
-    expect(book.progressFraction, closeTo(0.3, 0.001));
+    expect(book.progressFraction, closeTo(0.2, 0.001));
     expect(BookItem.fromMap(book.toMap()).title, 'Le Petit Prince');
+
+    // Smooth intra-chapter progress and round-trip of content-anchored fields
+    final anchored = book.copyWith(
+      lastBlockIndex: 7,
+      lastCharOffset: 42,
+      chapterProgress: 0.5,
+    );
+    expect(anchored.progressFraction, closeTo(0.25, 0.001));
+    expect(anchored.progressLabel, 'Ch. 3 / 10 • 25%');
+    final roundTripped = BookItem.fromMap(anchored.toMap());
+    expect(roundTripped.lastBlockIndex, 7);
+    expect(roundTripped.lastCharOffset, 42);
+    expect(roundTripped.chapterProgress, closeTo(0.5, 0.001));
   });
+
+  test('ProgressService persists and reloads EpubReaderSettings', () async {
+    SharedPreferences.setMockInitialValues({});
+    final service = ProgressService();
+    await service.init();
+
+    expect(service.epubReaderSettings.fontFamily, EpubFontFamily.literata);
+    expect(service.epubReaderSettings.readingMode, EpubReadingMode.scroll);
+
+    const custom = EpubReaderSettings(
+      fontSize: 21.5,
+      fontFamily: EpubFontFamily.lora,
+      lineHeight: 1.65,
+      horizontalMargin: 32.0,
+      theme: EpubReaderTheme.sepia,
+      justifyText: false,
+      paragraphIndent: false,
+      readingMode: EpubReadingMode.paginated,
+      hintDismissed: true,
+    );
+    await service.saveEpubReaderSettings(custom);
+
+    final reloaded = ProgressService();
+    await reloaded.init();
+    expect(reloaded.epubReaderSettings, custom);
+  });
+
+  test('EpubParser applies French typography rules and preserves inline styles', () {
+    const html = '''
+<html><body>
+  <h1>Chapitre Un</h1>
+  <p>Il dit &laquo; bonjour : comment allez-vous ? &raquo; puis <em>sourit</em> et <strong>partit</strong>.</p>
+  <blockquote><p>Une citation <i>italique</i> &nbsp;!</p></blockquote>
+</body></html>
+''';
+    final blocks = EpubParser.extractBlocksFromHtml(html);
+    expect(blocks, hasLength(3));
+    expect(blocks[0].type, EpubBlockType.heading);
+    expect(blocks[1].type, EpubBlockType.paragraph);
+    expect(blocks[2].type, EpubBlockType.blockquote);
+
+    for (final b in blocks) {
+      expect(b.spans.map((s) => s.text).join(), b.text);
+    }
+
+    expect(blocks[1].text, contains('«\u00A0bonjour\u202F:'));
+    expect(blocks[1].text, contains('allez-vous\u202F?\u202F»'));
+    expect(
+      blocks[1].spans.any((s) => s.isItalic && s.text.contains('sourit')),
+      isTrue,
+    );
+    expect(
+      blocks[1].spans.any((s) => s.isBold && s.text.contains('partit')),
+      isTrue,
+    );
+    expect(
+      blocks[2].spans.any((s) => s.isItalic && s.text.contains('italique')),
+      isTrue,
+    );
+
+    // URLs without space before colon are untouched
+    expect(
+      EpubParser.formatFrenchTypography('Voir https://example.com : oui !'),
+      'Voir https://example.com\u202F: oui\u202F!',
+    );
+
+    // extractSentenceAt splits cleanly on French non-breaking spaces
+    const para = 'Bonjour\u202F! Comment vas-tu\u202F? Très bien.';
+    final idx = para.indexOf('Comment');
+    expect(
+      TappableFrenchText.extractSentenceAt(para, idx),
+      'Comment vas-tu\u202F?',
+    );
+  });
+
+  testWidgets('TappableFrenchText invokes callback across italic/bold spans with full sentence', (tester) async {
+    String? tappedWord;
+    String? tappedSentence;
+    const full = 'Il fait beau. Elle sourit doucement ! Merci.';
+    final sliceStart = full.indexOf('Elle');
+    final sliceText = full.substring(sliceStart);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TappableFrenchText(
+            text: sliceText,
+            style: const TextStyle(fontSize: 18),
+            fullContextText: full,
+            contextCharOffset: sliceStart,
+            styledSpans: const [
+              EpubInlineSpan(text: 'Elle '),
+              EpubInlineSpan(text: 'sourit', isItalic: true),
+              EpubInlineSpan(text: ' '),
+              EpubInlineSpan(text: 'doucement', isBold: true),
+              EpubInlineSpan(text: ' ! Merci.'),
+            ],
+            onTapWord: (w, s) {
+              tappedWord = w;
+              tappedSentence = s;
+            },
+          ),
+        ),
+      ),
+    );
+
+    final rich = tester.widget<Text>(find.byType(Text));
+    final rootSpan = rich.textSpan! as TextSpan;
+    // Verify italic span contains 'sourit' and tap its recognizer
+    TextSpan? targetSpan;
+    void visit(InlineSpan span) {
+      if (span is TextSpan) {
+        if (span.text == 'sourit') {
+          targetSpan = span;
+        }
+        span.children?.forEach(visit);
+      }
+    }
+
+    visit(rootSpan);
+    expect(targetSpan, isNotNull);
+    expect(targetSpan!.style?.fontStyle, FontStyle.italic);
+    (targetSpan!.recognizer as dynamic).onTap();
+
+    expect(tappedWord, 'sourit');
+    expect(tappedSentence, 'Elle sourit doucement !');
+  });
+
+  testWidgets('EpubPaginator splits long paragraphs with full coverage and exact anchor lookup', (tester) async {
+    const longSentence =
+        'Dans la lumière douce du matin, nous marchons tranquillement le long de la rivière en écoutant les oiseaux chanter. ';
+    final chapter = EpubChapter(
+      title: 'Long Chapitre',
+      blocks: [
+        const EpubBlock(text: 'Chapitre Un', isHeading: true),
+        EpubBlock(
+          text: List.filled(8, longSentence).join().trim(),
+          spans: [
+            EpubInlineSpan(text: List.filled(8, longSentence).join().trim()),
+          ],
+        ),
+        const EpubBlock(text: 'Deuxième paragraphe final.'),
+      ],
+    );
+
+    final pages = EpubPaginator.paginateChapter(
+      chapter: chapter,
+      contentWidth: 280,
+      contentHeight: 260,
+      settings: const EpubReaderSettings(
+        fontSize: 18,
+        fontFamily: EpubFontFamily.systemSans,
+        lineHeight: 1.5,
+      ),
+    );
+
+    expect(pages.length, greaterThan(2));
+
+    // Verify every non-space character in every block appears in order across slices
+    for (var b = 0; b < chapter.blocks.length; b++) {
+      final original = chapter.blocks[b].text.replaceAll(' ', '');
+      final reconstructed = pages
+          .expand((p) => p.slices)
+          .where((s) => s.blockIndex == b)
+          .map((s) => chapter.blocks[b].text.substring(s.startChar, s.endChar))
+          .join()
+          .replaceAll(' ', '');
+      expect(reconstructed, original);
+    }
+
+    // Verify anchor lookup maps mid-paragraph offset to a non-zero page
+    final midOffset = chapter.blocks[1].text.length ~/ 2;
+    final pageIdx = EpubPaginator.pageIndexForAnchor(pages, 1, midOffset);
+    expect(pageIdx, greaterThan(0));
+    expect(pageIdx, lessThan(pages.length));
+  });
+
+  testWidgets('EpubReaderPage restores saved chapter/block anchor and persists on pause', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final progressService = ProgressService();
+    await progressService.init();
+
+    final epubFile = await tester.runAsync(() async {
+      final tempDir = await Directory.systemTemp.createTemp('epub_reader_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+      final file = File('${tempDir.path}/sample.epub');
+      await file.writeAsBytes(_buildMultiBlockTestEpub());
+      return file;
+    });
+
+    final initialBook = BookItem(
+      id: 'test_b1',
+      title: 'Test French Book',
+      format: BookFormat.epub,
+      filePath: epubFile!.path,
+      lastChapterIndex: 1,
+      lastBlockIndex: 10,
+      lastCharOffset: 0,
+      chapterProgress: 0.5,
+      totalPages: 2,
+      addedAtMs: 1700000000000,
+    );
+
+    final library = _FakeBookLibraryService(initialBook);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: initialBook,
+          bookLibraryService: library,
+          dictionaryService: DictionaryService(),
+          vocabService: VocabService(),
+          progressService: progressService,
+        ),
+      ),
+    );
+
+    // Let real dart:io File.readAsBytes() finish inside runAsync
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump();
+      if (find.textContaining('Paragraphe numéro 10').evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+
+    // Verify chapter 2 and block 10 are visible (not reset to block 0!)
+    expect(find.textContaining('Paragraphe numéro 10'), findsOneWidget);
+    expect(find.textContaining('Ch. 2 of 2'), findsOneWidget);
+
+    // Simulate app moving to background -> progress should persist without resetting
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+
+    expect(library.saveCount, greaterThan(0));
+    expect(library.lastBook.lastChapterIndex, 1);
+    expect(library.lastBook.lastBlockIndex, greaterThanOrEqualTo(10));
+  });
+}
+
+class _FakeBookLibraryService extends BookLibraryService {
+  BookItem lastBook;
+  int saveCount = 0;
+
+  _FakeBookLibraryService(this.lastBook);
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  BookItem? findById(String bookId) => bookId == lastBook.id ? lastBook : null;
+
+  @override
+  Future<void> updateEpubProgress({
+    required String bookId,
+    required int chapterIndex,
+    required double scrollOffset,
+    required int totalChapters,
+    int blockIndex = 0,
+    int charOffset = 0,
+    double chapterProgress = 0.0,
+  }) async {
+    saveCount++;
+    lastBook = lastBook.copyWith(
+      lastChapterIndex: chapterIndex,
+      lastScrollOffset: scrollOffset,
+      lastBlockIndex: blockIndex,
+      lastCharOffset: charOffset,
+      chapterProgress: chapterProgress,
+      totalPages: totalChapters,
+    );
+  }
+}
+
+Uint8List _buildMultiBlockTestEpub() {
+  const containerXml = '''
+<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>
+''';
+  const opfXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Test French Book</dc:title>
+  </metadata>
+  <manifest>
+    <item id="ch1" href="chap1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch2" href="chap2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="ch1"/>
+    <itemref idref="ch2"/>
+  </spine>
+</package>
+''';
+  const chap1Html = '<html><body><h1>Chapitre 1</h1><p>Début du livre.</p></body></html>';
+  final ch2Body = List.generate(
+    20,
+    (i) => '<p>Paragraphe numéro $i : voici une phrase française suffisamment longue pour remplir la page.</p>',
+  ).join('\n');
+  final chap2Html = '<html><body><h1>Chapitre 2</h1>$ch2Body</body></html>';
+
+  ArchiveFile utf8File(String name, String content) {
+    final data = utf8.encode(content);
+    return ArchiveFile(name, data.length, data);
+  }
+
+  final archive = Archive()
+    ..addFile(utf8File('META-INF/container.xml', containerXml))
+    ..addFile(utf8File('OEBPS/content.opf', opfXml))
+    ..addFile(utf8File('OEBPS/chap1.xhtml', chap1Html))
+    ..addFile(utf8File('OEBPS/chap2.xhtml', chap2Html));
+
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }

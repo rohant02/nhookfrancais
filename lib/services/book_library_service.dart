@@ -31,7 +31,7 @@ class BookLibraryService extends ChangeNotifier {
     final dbPath = '${docs.path}${Platform.pathSeparator}$_dbFileName';
     _db = await openDatabase(
       dbPath,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -43,12 +43,28 @@ class BookLibraryService extends ChangeNotifier {
             cover_path TEXT NOT NULL DEFAULT '',
             last_chapter_index INTEGER NOT NULL DEFAULT 0,
             last_scroll_offset REAL NOT NULL DEFAULT 0.0,
+            last_block_index INTEGER NOT NULL DEFAULT 0,
+            last_char_offset INTEGER NOT NULL DEFAULT 0,
+            chapter_progress REAL NOT NULL DEFAULT 0.0,
             last_page INTEGER NOT NULL DEFAULT 1,
             total_pages INTEGER NOT NULL DEFAULT 0,
             added_at_ms INTEGER NOT NULL,
             last_opened_at_ms INTEGER NOT NULL DEFAULT 0
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN last_block_index INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN last_char_offset INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN chapter_progress REAL NOT NULL DEFAULT 0.0',
+          );
+        }
       },
     );
 
@@ -136,19 +152,33 @@ class BookLibraryService extends ChangeNotifier {
     return item;
   }
 
+  BookItem? findById(String bookId) {
+    for (final book in _books) {
+      if (book.id == bookId) return book;
+    }
+    return null;
+  }
+
   Future<void> updateEpubProgress({
     required String bookId,
     required int chapterIndex,
     required double scrollOffset,
     required int totalChapters,
+    int blockIndex = 0,
+    int charOffset = 0,
+    double chapterProgress = 0.0,
   }) async {
     await init();
     final now = DateTime.now().millisecondsSinceEpoch;
+    final clampedProgress = chapterProgress.clamp(0.0, 1.0);
     await _db!.update(
       _tableName,
       {
         'last_chapter_index': chapterIndex,
         'last_scroll_offset': scrollOffset,
+        'last_block_index': blockIndex,
+        'last_char_offset': charOffset,
+        'chapter_progress': clampedProgress,
         'total_pages': totalChapters,
         'last_opened_at_ms': now,
       },
@@ -160,6 +190,9 @@ class BookLibraryService extends ChangeNotifier {
       _books[idx] = _books[idx].copyWith(
         lastChapterIndex: chapterIndex,
         lastScrollOffset: scrollOffset,
+        lastBlockIndex: blockIndex,
+        lastCharOffset: charOffset,
+        chapterProgress: clampedProgress,
         totalPages: totalChapters,
         lastOpenedAtMs: now,
       );

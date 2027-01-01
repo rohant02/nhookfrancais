@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/epub_reader_settings.dart';
 import '../models/podcast_source.dart';
 
 class EpisodeProgress {
@@ -34,12 +35,16 @@ class ProgressService extends ChangeNotifier {
   static const _kWhisperKeyKey = 'whisper_api_key';
   static const _kWhisperModelKey = 'whisper_api_model';
   static const _kAutoTranscribeDownloadsKey = 'auto_transcribe_downloads';
+  static const _kEpubReaderSettingsKey = 'epub_reader_settings_v1';
 
   late SharedPreferences _prefs;
   bool _initialized = false;
 
   ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
+
+  EpubReaderSettings _epubReaderSettings = const EpubReaderSettings();
+  EpubReaderSettings get epubReaderSettings => _epubReaderSettings;
 
   final List<PodcastSource> _customPodcasts = [];
   List<PodcastSource> get customPodcasts => List.unmodifiable(_customPodcasts);
@@ -57,6 +62,7 @@ class ProgressService extends ChangeNotifier {
     final savedTheme = _prefs.getString(_kThemeModeKey);
     _themeMode = savedTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
     _loadCustomPodcastsFromPrefs();
+    _loadEpubReaderSettingsFromPrefs();
     _selectedPodcast = PodcastSource.fromId(
       _prefs.getString(_kSelectedPodcastKey),
       all: allPodcasts,
@@ -138,6 +144,33 @@ class ProgressService extends ChangeNotifier {
     if (_selectedPodcast == source) return;
     _selectedPodcast = source;
     await _prefs.setString(_kSelectedPodcastKey, source.id);
+    notifyListeners();
+  }
+
+  void _loadEpubReaderSettingsFromPrefs() {
+    final raw = _prefs.getString(_kEpubReaderSettingsKey);
+    if (raw == null || raw.isEmpty) {
+      _epubReaderSettings = const EpubReaderSettings();
+      return;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        _epubReaderSettings = EpubReaderSettings.fromJson(decoded);
+      }
+    } catch (_) {
+      _epubReaderSettings = const EpubReaderSettings();
+    }
+  }
+
+  Future<void> saveEpubReaderSettings(EpubReaderSettings settings) async {
+    await init();
+    if (_epubReaderSettings == settings) return;
+    _epubReaderSettings = settings;
+    await _prefs.setString(
+      _kEpubReaderSettingsKey,
+      jsonEncode(settings.toJson()),
+    );
     notifyListeners();
   }
 

@@ -20,6 +20,9 @@ class BookItem {
   final String coverPath;
   final int lastChapterIndex;
   final double lastScrollOffset;
+  final int lastBlockIndex;
+  final int lastCharOffset;
+  final double chapterProgress;
   final int lastPage;
   final int totalPages;
   final int addedAtMs;
@@ -34,6 +37,9 @@ class BookItem {
     this.coverPath = '',
     this.lastChapterIndex = 0,
     this.lastScrollOffset = 0.0,
+    this.lastBlockIndex = 0,
+    this.lastCharOffset = 0,
+    this.chapterProgress = 0.0,
     this.lastPage = 1,
     this.totalPages = 0,
     required this.addedAtMs,
@@ -43,7 +49,8 @@ class BookItem {
   double get progressFraction {
     if (totalPages <= 0) return 0.0;
     if (format == BookFormat.epub) {
-      return ((lastChapterIndex + 1) / totalPages).clamp(0.0, 1.0);
+      return ((lastChapterIndex + chapterProgress.clamp(0.0, 1.0)) / totalPages)
+          .clamp(0.0, 1.0);
     }
     return (lastPage / totalPages).clamp(0.0, 1.0);
   }
@@ -51,6 +58,10 @@ class BookItem {
   String get progressLabel {
     if (totalPages <= 0) return 'New';
     if (format == BookFormat.epub) {
+      if (chapterProgress > 0.01) {
+        final pct = (progressFraction * 100).round();
+        return 'Ch. ${lastChapterIndex + 1} / $totalPages • $pct%';
+      }
       return 'Ch. ${lastChapterIndex + 1} / $totalPages';
     }
     return 'Page $lastPage / $totalPages';
@@ -62,6 +73,9 @@ class BookItem {
     String? coverPath,
     int? lastChapterIndex,
     double? lastScrollOffset,
+    int? lastBlockIndex,
+    int? lastCharOffset,
+    double? chapterProgress,
     int? lastPage,
     int? totalPages,
     int? lastOpenedAtMs,
@@ -75,6 +89,9 @@ class BookItem {
       coverPath: coverPath ?? this.coverPath,
       lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
       lastScrollOffset: lastScrollOffset ?? this.lastScrollOffset,
+      lastBlockIndex: lastBlockIndex ?? this.lastBlockIndex,
+      lastCharOffset: lastCharOffset ?? this.lastCharOffset,
+      chapterProgress: chapterProgress ?? this.chapterProgress,
       lastPage: lastPage ?? this.lastPage,
       totalPages: totalPages ?? this.totalPages,
       addedAtMs: addedAtMs,
@@ -91,6 +108,9 @@ class BookItem {
         'cover_path': coverPath,
         'last_chapter_index': lastChapterIndex,
         'last_scroll_offset': lastScrollOffset,
+        'last_block_index': lastBlockIndex,
+        'last_char_offset': lastCharOffset,
+        'chapter_progress': chapterProgress,
         'last_page': lastPage,
         'total_pages': totalPages,
         'added_at_ms': addedAtMs,
@@ -106,6 +126,9 @@ class BookItem {
         coverPath: (map['cover_path'] ?? '').toString(),
         lastChapterIndex: (map['last_chapter_index'] as num?)?.toInt() ?? 0,
         lastScrollOffset: (map['last_scroll_offset'] as num?)?.toDouble() ?? 0.0,
+        lastBlockIndex: (map['last_block_index'] as num?)?.toInt() ?? 0,
+        lastCharOffset: (map['last_char_offset'] as num?)?.toInt() ?? 0,
+        chapterProgress: (map['chapter_progress'] as num?)?.toDouble() ?? 0.0,
         lastPage: (map['last_page'] as num?)?.toInt() ?? 1,
         totalPages: (map['total_pages'] as num?)?.toInt() ?? 0,
         addedAtMs: (map['added_at_ms'] as num?)?.toInt() ?? 0,

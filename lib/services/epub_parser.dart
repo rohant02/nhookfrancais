@@ -4,14 +4,43 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
+enum EpubBlockType {
+  heading,
+  paragraph,
+  blockquote,
+  listItem,
+}
+
+class EpubInlineSpan {
+  final String text;
+  final bool isItalic;
+  final bool isBold;
+
+  const EpubInlineSpan({
+    required this.text,
+    this.isItalic = false,
+    this.isBold = false,
+  });
+}
+
 class EpubBlock {
   final String text;
-  final bool isHeading;
+  final EpubBlockType type;
+  final List<EpubInlineSpan> spans;
 
   const EpubBlock({
     required this.text,
-    this.isHeading = false,
-  });
+    bool isHeading = false,
+    EpubBlockType? type,
+    List<EpubInlineSpan>? spans,
+  })  : type = type ??
+            (isHeading ? EpubBlockType.heading : EpubBlockType.paragraph),
+        spans = spans ?? const [];
+
+  bool get isHeading => type == EpubBlockType.heading;
+
+  List<EpubInlineSpan> get effectiveSpans =>
+      spans.isNotEmpty ? spans : [EpubInlineSpan(text: text)];
 }
 
 class EpubChapter {
@@ -150,7 +179,8 @@ class EpubParser {
     );
   }
 
-  /// Extracts clean readable headings and paragraphs from an EPUB XHTML document.
+  /// Extracts clean readable headings, paragraphs, blockquotes, and list items
+  /// from an EPUB XHTML document while preserving inline italic/bold runs.
   static List<EpubBlock> extractBlocksFromHtml(String html) {
     // Strip <head>, <script>, <style>
     var body = html;
@@ -175,19 +205,38 @@ class EpubParser {
       caseSensitive: false,
     );
 
+    // Track matched ranges so a <blockquote> containing <p> doesn't double-emit
+    // inner <p> blocks; when blockquote contains <p>, emit those inner blocks
+    // with type blockquote!
     for (final m in blockRegex.allMatches(body)) {
       final tag = m.group(1)!.toLowerCase();
       final rawInner = m.group(2)!;
-      final cleaned = decodeHtmlEntities(
-        rawInner.replaceAll(RegExp(r'<[^>]+>'), ' '),
-      ).replaceAll(RegExp(r'[ \t\r]+'), ' ').replaceAll(RegExp(r'\n\s*'), '\n').trim();
-      if (cleaned.isEmpty) continue;
-      blocks.add(
-        EpubBlock(
-          text: cleaned,
-          isHeading: tag.startsWith('h'),
-        ),
-      );
+      if (tag == 'blockquote') {
+        final innerP = RegExp(
+          r'<(p|li|h[1-4])[^>]*>([\s\S]*?)</\1>',
+          caseSensitive: false,
+        ).allMatches(rawInner);
+        if (innerP.isNotEmpty) {
+          for (final pm in innerP) {
+            final block = _parseInlineBlock(
+              pm.group(2)!,
+              EpubBlockType.blockquote,
+            );
+            if (block != null) blocks.add(block);
+          }
+          continue;
+        }
+      }
+
+      final type = tag.startsWith('h')
+          ? EpubBlockType.heading
+          : tag == 'blockquote'
+              ? EpubBlockType.blockquote
+              : tag == 'li'
+                  ? EpubBlockType.listItem
+                  : EpubBlockType.paragraph;
+      final block = _parseInlineBlock(rawInner, type);
+      if (block != null) blocks.add(block);
     }
 
     // Fallback if document used plain <div>s instead of <p>
@@ -196,9 +245,17 @@ class EpubParser {
         body.replaceAll(RegExp(r'<[^>]+>'), '\n'),
       );
       for (final line in plain.split(RegExp(r'\n+'))) {
-        final trimmed = line.replaceAll(RegExp(r'\s+'), ' ').trim();
+        final trimmed = formatFrenchTypography(
+          line.replaceAll(RegExp(r'[ \t\r]+'), ' ').trim(),
+        );
         if (trimmed.isNotEmpty) {
-          blocks.add(EpubBlock(text: trimmed));
+          blocks.add(
+            EpubBlock(
+              text: trimmed,
+              type: EpubBlockType.paragraph,
+              spans: [EpubInlineSpan(text: trimmed)],
+            ),
+          );
         }
       }
     }
@@ -206,10 +263,182 @@ class EpubParser {
     return blocks;
   }
 
+  static EpubBlock? _parseInlineBlock(String rawInner, EpubBlockType type) {
+    final tokenRegex = RegExp(r'<[^>]+>');
+    final rawSpans = <EpubInlineSpan>[];
+    var italicDepth = 0;
+    var boldDepth = 0;
+    var cursor = 0;
+
+    void addText(String chunk) {
+      if (chunk.isEmpty) return;
+      final decoded = decodeHtmlEntities(chunk)
+          .replaceAll(RegExp(r'[ \t\r]+'), ' ')
+          .replaceAll(RegExp(r'\n[ \t\r]*'), '\n');
+      if (decoded.isEmpty) return;
+      final isItalic = italicDepth > 0;
+      final isBold = boldDepth > 0;
+      if (rawSpans.isNotEmpty &&
+          rawSpans.last.isItalic == isItalic &&
+          rawSpans.last.isBold == isBold) {
+        final prev = rawSpans.removeLast();
+        var merged = prev.text + decoded;
+        // Avoid double ASCII spaces at merged inline boundaries
+        merged = merged.replaceAll(RegExp(r' {2,}'), ' ');
+        rawSpans.add(
+          EpubInlineSpan(text: merged, isItalic: isItalic, isBold: isBold),
+        );
+      } else {
+        var text = decoded;
+        if (rawSpans.isNotEmpty &&
+            rawSpans.last.text.endsWith(' ') &&
+            text.startsWith(' ')) {
+          text = text.substring(1);
+        }
+        if (text.isNotEmpty) {
+          rawSpans.add(
+            EpubInlineSpan(text: text, isItalic: isItalic, isBold: isBold),
+          );
+        }
+      }
+    }
+
+    for (final m in tokenRegex.allMatches(rawInner)) {
+      if (m.start > cursor) {
+        addText(rawInner.substring(cursor, m.start));
+      }
+      final tagText = m.group(0)!.trim().toLowerCase();
+      final isClosing = tagText.startsWith('</');
+      final nameMatch =
+          RegExp(r'^</?\s*([a-z0-9]+)').firstMatch(tagText);
+      final name = nameMatch?.group(1) ?? '';
+
+      if (name == 'i' || name == 'em') {
+        italicDepth = isClosing
+            ? (italicDepth > 0 ? italicDepth - 1 : 0)
+            : italicDepth + 1;
+      } else if (name == 'b' || name == 'strong') {
+        boldDepth = isClosing
+            ? (boldDepth > 0 ? boldDepth - 1 : 0)
+            : boldDepth + 1;
+      } else if (name == 'br') {
+        addText('\n');
+      }
+      cursor = m.end;
+    }
+
+    if (cursor < rawInner.length) {
+      addText(rawInner.substring(cursor));
+    }
+
+    final trimmedSpans = _trimBlockSpans(rawSpans);
+    if (trimmedSpans.isEmpty) return null;
+
+    final formattedSpans = _applyFrenchTypographyToSpans(trimmedSpans);
+    final fullText = formattedSpans.map((s) => s.text).join();
+    if (fullText.trim().isEmpty) return null;
+
+    return EpubBlock(
+      text: fullText,
+      type: type,
+      spans: formattedSpans,
+    );
+  }
+
+  static List<EpubInlineSpan> _trimBlockSpans(List<EpubInlineSpan> spans) {
+    if (spans.isEmpty) return const [];
+    final out = List<EpubInlineSpan>.from(spans);
+
+    // Trim leading whitespace
+    while (out.isNotEmpty) {
+      final t = out.first.text.replaceFirst(RegExp(r'^[\s\u00A0\u202F]+'), '');
+      if (t.isEmpty) {
+        out.removeAt(0);
+      } else {
+        out[0] = EpubInlineSpan(
+          text: t,
+          isItalic: out.first.isItalic,
+          isBold: out.first.isBold,
+        );
+        break;
+      }
+    }
+
+    // Trim trailing whitespace
+    while (out.isNotEmpty) {
+      final t = out.last.text.replaceFirst(RegExp(r'[\s\u00A0\u202F]+$'), '');
+      if (t.isEmpty) {
+        out.removeLast();
+      } else {
+        out[out.length - 1] = EpubInlineSpan(
+          text: t,
+          isItalic: out.last.isItalic,
+          isBold: out.last.isBold,
+        );
+        break;
+      }
+    }
+
+    return out;
+  }
+
+  /// Applies French non-breaking spacing rules across inline span boundaries
+  /// while guaranteeing `spans.map((s) => s.text).join() == block.text`.
+  static List<EpubInlineSpan> _applyFrenchTypographyToSpans(
+    List<EpubInlineSpan> spans,
+  ) {
+    final full = spans.map((s) => s.text).join();
+    final formatted = formatFrenchTypography(full);
+    if (formatted.length != full.length) {
+      // Fallback if lengths ever diverged (defensive): format each span individually
+      return spans
+          .map(
+            (s) => EpubInlineSpan(
+              text: formatFrenchTypography(s.text),
+              isItalic: s.isItalic,
+              isBold: s.isBold,
+            ),
+          )
+          .toList();
+    }
+
+    final result = <EpubInlineSpan>[];
+    var offset = 0;
+    for (final s in spans) {
+      final slice = formatted.substring(offset, offset + s.text.length);
+      offset += s.text.length;
+      if (slice.isNotEmpty) {
+        result.add(
+          EpubInlineSpan(
+            text: slice,
+            isItalic: s.isItalic,
+            isBold: s.isBold,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
+  /// Enforces French non-breaking spaces around guillemets and high punctuation
+  /// (`«\u00A0...\u202F»`, `\u202F:`, `\u202F;`, `\u202F!`, `\u202F?`) so
+  /// punctuation never orphans onto the start of the next line.
+  static String formatFrenchTypography(String text) {
+    var s = text;
+    // Non-breaking space after opening guillemet «
+    s = s.replaceAllMapped(RegExp(r'« +'), (_) => '«\u00A0');
+    // Narrow non-breaking space before closing guillemet and high French punctuation
+    s = s.replaceAllMapped(
+      RegExp(r'(?<=[^\s\u00A0\u202F]) +([»:;!?])'),
+      (m) => '\u202F${m.group(1)}',
+    );
+    return s;
+  }
+
   static String decodeHtmlEntities(String input) {
     var s = input
-        .replaceAll('&nbsp;', ' ')
-        .replaceAll('&#160;', ' ')
+        .replaceAll('&nbsp;', '\u00A0')
+        .replaceAll('&#160;', '\u00A0')
         .replaceAll('&amp;', '&')
         .replaceAll('&lt;', '<')
         .replaceAll('&gt;', '>')

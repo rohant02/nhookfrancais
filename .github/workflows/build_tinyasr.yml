@@ -7,6 +7,10 @@ on:
       - 'android/app/src/main/cpp/tinyasr_jni.c'
       - '.github/workflows/build_tinyasr.yml'
 
+env:
+  TINYASR_COMMIT: 82df8aaa266baacd80f54f80459028dd24e55b31
+  ANDROID_NDK_VERSION: r27c
+
 jobs:
   build-android-arm64:
     runs-on: ubuntu-latest
@@ -19,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: dkaraush/tinyasr
-          ref: main
+          ref: ${{ env.TINYASR_COMMIT }}
           path: third_party/tinyasr
 
       - name: Set up Rust toolchain
@@ -31,7 +35,7 @@ jobs:
         id: ndk
         uses: nttld/setup-ndk@v1
         with:
-          ndk-version: r27c
+          ndk-version: ${{ env.ANDROID_NDK_VERSION }}
 
       - name: Build libtinyasr.a and link libtinyasr_jni.so
         env:

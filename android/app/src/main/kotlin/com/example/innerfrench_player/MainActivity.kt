@@ -20,6 +20,8 @@ class MainActivity : AudioServiceActivity() {
         private const val UPDATER_CHANNEL = "com.example.innerfrench_player/updater"
     }
 
+    private var tinyAsrBridge: TinyAsrBridge? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
@@ -27,6 +29,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tinyAsrBridge = TinyAsrBridge(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATER_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -107,6 +110,12 @@ class MainActivity : AudioServiceActivity() {
         }
         startActivity(installIntent)
         return "launched"
+    }
+
+    override fun onDestroy() {
+        tinyAsrBridge?.dispose()
+        tinyAsrBridge = null
+        super.onDestroy()
     }
 
     private fun requestNotificationPermissionIfNeeded() {

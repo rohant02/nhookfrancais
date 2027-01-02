@@ -22,6 +22,61 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Checkout dkaraush/tinyasr
+        uses: actions/checkout@v4
+        with:
+          repository: dkaraush/tinyasr
+          ref: main
+          path: third_party/tinyasr
+
+      - name: Set up Rust toolchain (TinyASR arm64-v8a)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Set up Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Cache TinyASR native library
+        uses: actions/cache@v4
+        id: tinyasr_cache
+        with:
+          path: android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+          key: tinyasr-arm64-${{ hashFiles('android/app/src/main/cpp/tinyasr_jni.c') }}-r27c
+
+      - name: Build libtinyasr_jni.so (arm64-v8a)
+        if: steps.tinyasr_cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          CC="$TOOLCHAIN/bin/aarch64-linux-android21-clang"
+          AR="$TOOLCHAIN/bin/llvm-ar"
+          export CC_aarch64_linux_android="$CC"
+          export AR_aarch64_linux_android="$AR"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC"
+
+          cargo build \
+            --manifest-path third_party/tinyasr/Cargo.toml \
+            --release \
+            --features c-api \
+            --target aarch64-linux-android
+
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          "$CC" -shared -fPIC -O2 \
+            -Ithird_party/tinyasr/include \
+            android/app/src/main/cpp/tinyasr_jni.c \
+            -Wl,--whole-archive \
+            third_party/tinyasr/target/aarch64-linux-android/release/libtinyasr.a \
+            -Wl,--no-whole-archive \
+            -lm -ldl -llog -lc \
+            -o android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+          "$TOOLCHAIN/bin/llvm-strip" --strip-unneeded \
+            android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:

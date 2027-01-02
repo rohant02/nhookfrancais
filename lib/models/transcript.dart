@@ -183,6 +183,82 @@ class EpisodeTranscript {
     );
   }
 
+  /// Parses a TinyASR JSON array of word objects `[{"text":"Bonjour,","start":0.5,"end":0.9}, ...]`
+  /// and groups them into natural sentence segments with full word-level timestamps.
+  factory EpisodeTranscript.fromTinyAsrWordsJson(String episodeId, String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      return EpisodeTranscript(
+        episodeId: episodeId,
+        segments: const [],
+        source: 'tinyasr',
+      );
+    }
+
+    final words = <TranscriptWord>[];
+    for (final entry in decoded) {
+      if (entry is! Map) continue;
+      final token = (entry['text'] ?? entry['word'] ?? '').toString().trim();
+      if (token.isEmpty) continue;
+      final w = TranscriptWord.fromJson(Map<String, dynamic>.from(entry));
+      if (w.word.isNotEmpty) {
+        words.add(w);
+      }
+    }
+
+    if (words.isEmpty) {
+      return EpisodeTranscript(
+        episodeId: episodeId,
+        segments: const [],
+        source: 'tinyasr',
+      );
+    }
+
+    final segments = <TranscriptSegment>[];
+    var bucket = <TranscriptWord>[];
+    final endPunct = RegExp(r'[.!?…]+["»”’)]*$');
+
+    void flushBucket() {
+      if (bucket.isEmpty) return;
+      final text = bucket.map((w) => w.word).join(' ').trim();
+      if (text.isNotEmpty) {
+        segments.add(
+          TranscriptSegment(
+            startMs: bucket.first.startMs,
+            endMs: bucket.last.endMs >= bucket.first.startMs
+                ? bucket.last.endMs
+                : bucket.first.startMs + 200,
+            text: text,
+            words: List<TranscriptWord>.from(bucket),
+            hasWordTimestamps: true,
+          ),
+        );
+      }
+      bucket = <TranscriptWord>[];
+    }
+
+    for (var i = 0; i < words.length; i++) {
+      final current = words[i];
+      if (bucket.isNotEmpty) {
+        final gapMs = current.startMs - bucket.last.endMs;
+        if (gapMs > 1200) {
+          flushBucket();
+        }
+      }
+      bucket.add(current);
+      if (endPunct.hasMatch(current.word) || bucket.length >= 16) {
+        flushBucket();
+      }
+    }
+    flushBucket();
+
+    return EpisodeTranscript(
+      episodeId: episodeId,
+      segments: segments,
+      source: 'tinyasr',
+    );
+  }
+
   /// Concatenates chronologically ordered chunk transcripts into a single transcript.
   static EpisodeTranscript mergeChunks(
     String episodeId,

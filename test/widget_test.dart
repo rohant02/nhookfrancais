@@ -929,6 +929,42 @@ Bienvenue sur innerFrench
     expect(library.lastBook.lastChapterIndex, 1);
     expect(library.lastBook.lastBlockIndex, greaterThanOrEqualTo(10));
   });
+
+  test('EpisodeTranscript.fromTinyAsrWordsJson groups words into segments with word timestamps', () {
+    final raw = jsonEncode([
+      {'text': 'Bonjour', 'start': 0.5, 'end': 0.9},
+      {'text': 'à', 'start': 0.92, 'end': 1.0},
+      {'text': 'tous.', 'start': 1.02, 'end': 1.5},
+      {'text': 'Bienvenue', 'start': 3.2, 'end': 3.8},
+      {'text': 'sur', 'start': 3.82, 'end': 4.0},
+      {'text': 'innerFrench', 'start': 4.05, 'end': 4.8},
+      // Pause > 1.2s forces a new segment
+      {'text': 'Merci', 'start': 6.5, 'end': 7.0},
+      {'text': 'beaucoup !', 'start': 7.05, 'end': 7.6},
+    ]);
+
+    final t = EpisodeTranscript.fromTinyAsrWordsJson('ep_tiny', raw);
+    expect(t.source, 'tinyasr');
+    expect(t.hasWordTimestamps, isTrue);
+    expect(t.segments, hasLength(3));
+    expect(t.segments[0].text, 'Bonjour à tous.');
+    expect(t.segments[0].startMs, 500);
+    expect(t.segments[0].endMs, 1500);
+    expect(t.segments[1].text, 'Bienvenue sur innerFrench');
+    expect(t.segments[2].text, 'Merci beaucoup !');
+  });
+
+  test('ProgressService persists and reloads TranscriptionEngine', () async {
+    SharedPreferences.setMockInitialValues({});
+    final service = ProgressService();
+    await service.init();
+    expect(service.transcriptionEngine, TranscriptionEngine.whisperApi);
+
+    await service.setTranscriptionEngine(TranscriptionEngine.tinyAsr);
+    final reloaded = ProgressService();
+    await reloaded.init();
+    expect(reloaded.transcriptionEngine, TranscriptionEngine.tinyAsr);
+  });
 }
 
 class _FakeBookLibraryService extends BookLibraryService {

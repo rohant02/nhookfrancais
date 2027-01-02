@@ -186,9 +186,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
             ),
             const Divider(height: 24),
 
-            // Optional Whisper Auto-Transcription
+            // Auto-Transcription (On-Device TinyASR or Whisper API)
             Text(
-              'Auto-Transcribe (Whisper API / Local GPU)',
+              'Auto-Transcribe Engine',
               style: TextStyle(
                 color: cs.onSurface,
                 fontSize: 15,
@@ -197,8 +197,132 @@ class _SettingsSheetState extends State<SettingsSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Optional: connect Groq, OpenAI, or a local faster-whisper server for 1-tap word-level timestamps directly inside the app.',
+              'Choose offline on-device Telegram TinyASR (~32 MB French pack) or connect Groq, OpenAI, or a local faster-whisper server.',
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+            ),
+            const SizedBox(height: 10),
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                widget.progressService,
+                widget.transcriptService.tinyAsrModel,
+              ]),
+              builder: (context, _) {
+                final engine = widget.progressService.transcriptionEngine;
+                final modelSvc = widget.transcriptService.tinyAsrModel;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SegmentedButton<TranscriptionEngine>(
+                      segments: const [
+                        ButtonSegment(
+                          value: TranscriptionEngine.tinyAsr,
+                          icon: Icon(Icons.offline_bolt_rounded, size: 16),
+                          label: Text('TinyASR Offline'),
+                        ),
+                        ButtonSegment(
+                          value: TranscriptionEngine.whisperApi,
+                          icon: Icon(Icons.cloud_outlined, size: 16),
+                          label: Text('Whisper API'),
+                        ),
+                      ],
+                      selected: {engine},
+                      onSelectionChanged: (sel) {
+                        if (sel.isNotEmpty) {
+                          widget.progressService.setTranscriptionEngine(sel.first);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: modelSvc.isDownloaded
+                              ? InnerFrenchColors.mint.withValues(alpha: 0.45)
+                              : cs.outlineVariant,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                modelSvc.isDownloaded
+                                    ? Icons.check_circle_rounded
+                                    : Icons.download_rounded,
+                                color: modelSvc.isDownloaded
+                                    ? InnerFrenchColors.mint
+                                    : cs.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  modelSvc.isDownloaded
+                                      ? 'French TinyASR Ready (${modelSvc.storageSizeLabel})'
+                                      : 'French TinyASR Model Pack (~32 MB)',
+                                  style: TextStyle(
+                                    color: cs.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ),
+                              if (modelSvc.isDownloaded && !modelSvc.isDownloading)
+                                TextButton(
+                                  onPressed: modelSvc.deleteModel,
+                                  child: const Text('Remove'),
+                                )
+                              else if (modelSvc.isDownloading)
+                                TextButton(
+                                  onPressed: modelSvc.cancelDownload,
+                                  child: const Text('Cancel'),
+                                )
+                              else
+                                FilledButton.tonal(
+                                  onPressed: modelSvc.downloadModel,
+                                  child: const Text('Download'),
+                                ),
+                            ],
+                          ),
+                          if (modelSvc.isDownloading) ...[
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              value: modelSvc.downloadProgress > 0
+                                  ? modelSvc.downloadProgress
+                                  : null,
+                            ),
+                          ],
+                          if (modelSvc.statusMessage != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              modelSvc.statusMessage!,
+                              style: TextStyle(
+                                color: cs.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          if (modelSvc.errorMessage != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              modelSvc.errorMessage!,
+                              style: TextStyle(
+                                color: cs.error,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 6),
             ListenableBuilder(
@@ -218,7 +342,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   subtitle: Text(
                     queueCount > 0
                         ? 'Running in background ($queueCount queued)...'
-                        : 'Automatically generate Whisper timestamps when you download an episode',
+                        : 'Automatically generate word timestamps when you download an episode',
                     style: const TextStyle(fontSize: 12),
                   ),
                   value: enabled,

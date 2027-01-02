@@ -108,6 +108,20 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
       _copiedDiagnostics = false;
       _inlineNotice = null;
     });
+    if (widget.progressService.transcriptionEngine ==
+        TranscriptionEngine.tinyAsr) {
+      try {
+        await widget.transcriptService.transcribeViaTinyAsr(
+          episode: widget.episode,
+          downloads: widget.downloadService,
+        );
+      } catch (e) {
+        if (mounted) {
+          setState(() => _inlineNotice = e.toString());
+        }
+      }
+      return;
+    }
     await widget.transcriptService.transcribeViaWhisperApi(
       episode: widget.episode,
       downloads: widget.downloadService,

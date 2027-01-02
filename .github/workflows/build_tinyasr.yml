@@ -1,0 +1,72 @@
+name: Build TinyASR Android Library
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/app/src/main/cpp/tinyasr_jni.c'
+      - '.github/workflows/build_tinyasr.yml'
+
+jobs:
+  build-android-arm64:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout dkaraush/tinyasr
+        uses: actions/checkout@v4
+        with:
+          repository: dkaraush/tinyasr
+          ref: main
+          path: third_party/tinyasr
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Set up Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Build libtinyasr.a and link libtinyasr_jni.so
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          CC="$TOOLCHAIN/bin/aarch64-linux-android21-clang"
+          AR="$TOOLCHAIN/bin/llvm-ar"
+
+          export CC_aarch64_linux_android="$CC"
+          export AR_aarch64_linux_android="$AR"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC"
+
+          cargo build \
+            --manifest-path third_party/tinyasr/Cargo.toml \
+            --release \
+            --features c-api \
+            --target aarch64-linux-android
+
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          "$CC" -shared -fPIC -O2 \
+            -Ithird_party/tinyasr/include \
+            android/app/src/main/cpp/tinyasr_jni.c \
+            -Wl,--whole-archive \
+            third_party/tinyasr/target/aarch64-linux-android/release/libtinyasr.a \
+            -Wl,--no-whole-archive \
+            -lm -ldl -llog -lc \
+            -o android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+
+          "$TOOLCHAIN/bin/llvm-strip" --strip-unneeded \
+            android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+          ls -lh android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+
+      - name: Upload libtinyasr_jni.so artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-android-arm64
+          path: android/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so

@@ -6,6 +6,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/epub_reader_settings.dart';
 import '../models/podcast_source.dart';
 
+enum TranscriptionEngine {
+  tinyAsr('tinyasr', 'On-Device (TinyASR)'),
+  whisperApi('whisper', 'Whisper API / Local GPU');
+
+  final String id;
+  final String label;
+
+  const TranscriptionEngine(this.id, this.label);
+
+  static TranscriptionEngine fromId(String? raw) =>
+      raw == 'tinyasr' ? TranscriptionEngine.tinyAsr : TranscriptionEngine.whisperApi;
+}
+
 class EpisodeProgress {
   final int positionMs;
   final int durationMs;
@@ -35,6 +48,7 @@ class ProgressService extends ChangeNotifier {
   static const _kWhisperKeyKey = 'whisper_api_key';
   static const _kWhisperModelKey = 'whisper_api_model';
   static const _kAutoTranscribeDownloadsKey = 'auto_transcribe_downloads';
+  static const _kTranscriptionEngineKey = 'transcription_engine_v1';
   static const _kEpubReaderSettingsKey = 'epub_reader_settings_v1';
 
   late SharedPreferences _prefs;
@@ -42,6 +56,9 @@ class ProgressService extends ChangeNotifier {
 
   ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
+
+  TranscriptionEngine _transcriptionEngine = TranscriptionEngine.whisperApi;
+  TranscriptionEngine get transcriptionEngine => _transcriptionEngine;
 
   EpubReaderSettings _epubReaderSettings = const EpubReaderSettings();
   EpubReaderSettings get epubReaderSettings => _epubReaderSettings;
@@ -63,6 +80,8 @@ class ProgressService extends ChangeNotifier {
     _themeMode = savedTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
     _loadCustomPodcastsFromPrefs();
     _loadEpubReaderSettingsFromPrefs();
+    _transcriptionEngine =
+        TranscriptionEngine.fromId(_prefs.getString(_kTranscriptionEngineKey));
     _selectedPodcast = PodcastSource.fromId(
       _prefs.getString(_kSelectedPodcastKey),
       all: allPodcasts,
@@ -278,6 +297,14 @@ class ProgressService extends ChangeNotifier {
   Future<void> setAutoTranscribeDownloads(bool enabled) async {
     await init();
     await _prefs.setBool(_kAutoTranscribeDownloadsKey, enabled);
+    notifyListeners();
+  }
+
+  Future<void> setTranscriptionEngine(TranscriptionEngine engine) async {
+    await init();
+    if (_transcriptionEngine == engine) return;
+    _transcriptionEngine = engine;
+    await _prefs.setString(_kTranscriptionEngineKey, engine.id);
     notifyListeners();
   }
 

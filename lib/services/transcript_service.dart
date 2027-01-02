@@ -12,6 +12,8 @@ import '../models/transcript.dart';
 import 'download_service.dart';
 import 'mp3_chunker.dart';
 import 'progress_service.dart';
+import 'tinyasr_model_service.dart';
+import 'tinyasr_service.dart';
 
 enum TranscriptionStage {
   downloading,
@@ -160,6 +162,9 @@ class _BackgroundTranscribeTask {
 }
 
 class TranscriptService extends ChangeNotifier {
+  final TinyAsrModelService tinyAsrModel = TinyAsrModelService();
+  final TinyAsrService tinyAsr = TinyAsrService();
+
   final Dio _dio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 30),
@@ -237,6 +242,7 @@ class TranscriptService extends ChangeNotifier {
     _bgQueue.removeWhere((t) => t.episode.id == episodeId);
     _bgQueuedIds.remove(episodeId);
     _cancelledEpisodes.add(episodeId);
+    tinyAsr.cancel(episodeId);
     final token = _cancelTokens[episodeId];
     if (token != null && !token.isCancelled) {
       token.cancel('Cancelled by user');
@@ -862,16 +868,143 @@ class TranscriptService extends ChangeNotifier {
     }
   }
 
-  /// Enqueues a downloaded episode for sequential background Whisper transcription
-  /// when auto-transcribe is enabled and Whisper is configured.
+  /// Runs on-device Telegram TinyASR on a downloaded MP3 and persists the result
+  /// with word-level timestamps (`source: 'tinyasr'`).
+  Future<EpisodeTranscript?> transcribeViaTinyAsr({
+    required Episode episode,
+    required DownloadService downloads,
+    bool autoDownloadAudio = true,
+  }) async {
+    await init();
+    await tinyAsrModel.init();
+
+    if (!tinyAsrModel.isDownloaded) {
+      throw StateError(
+        'Download the French TinyASR model pack in Settings first.',
+      );
+    }
+
+    _cancelledEpisodes.remove(episode.id);
+    final logs = <String>[];
+    void log(String msg) {
+      final ts = DateTime.now().toIso8601String().substring(11, 19);
+      logs.add('[$ts] $msg');
+    }
+
+    log('Starting on-device TinyASR for ${episode.id}');
+    _updateJob(
+      TranscriptionJobState(
+        episodeId: episode.id,
+        stage: TranscriptionStage.preparing,
+        stageLabel: 'Preparing audio for TinyASR...',
+        logLines: List<String>.from(logs),
+      ),
+    );
+
+    try {
+      String? localPath = downloads.getLocalFilePath(episode.id);
+      if (localPath == null || !await File(localPath).exists()) {
+        if (!autoDownloadAudio) {
+          throw StateError('Episode audio is not downloaded.');
+        }
+        _updateJob(
+          TranscriptionJobState(
+            episodeId: episode.id,
+            stage: TranscriptionStage.downloading,
+            stageLabel: 'Downloading episode audio...',
+            logLines: List<String>.from(logs),
+          ),
+        );
+        await downloads.downloadEpisode(episode);
+        localPath = downloads.getLocalFilePath(episode.id);
+        if (localPath == null || !await File(localPath).exists()) {
+          throw StateError('Could not download episode audio.');
+        }
+      }
+
+      if (_cancelledEpisodes.contains(episode.id)) return null;
+
+      final size = await File(localPath).length();
+      final transcript = await tinyAsr.transcribeFile(
+        episodeId: episode.id,
+        mp3Path: localPath,
+        asrModelPath: tinyAsrModel.asrPath,
+        vadModelPath: tinyAsrModel.vadPath,
+        lang: 'fr',
+        onProgress: (event) {
+          if (_cancelledEpisodes.contains(episode.id)) return;
+          final label = event.stage == 'loading'
+              ? 'Loading French TinyASR model...'
+              : 'Transcribing offline (${(event.progress * 100).round()}%)...';
+          _updateJob(
+            TranscriptionJobState(
+              episodeId: episode.id,
+              stage: TranscriptionStage.transcribing,
+              stageLabel: label,
+              progress: event.progress,
+              fileSizeBytes: size,
+              logLines: List<String>.from(logs),
+            ),
+          );
+        },
+      );
+
+      if (_cancelledEpisodes.contains(episode.id)) return null;
+
+      _updateJob(
+        TranscriptionJobState(
+          episodeId: episode.id,
+          stage: TranscriptionStage.saving,
+          stageLabel: 'Saving transcript...',
+          progress: 0.99,
+          fileSizeBytes: size,
+          logLines: List<String>.from(logs),
+        ),
+      );
+      await saveTranscript(transcript);
+      log('Saved ${transcript.segments.length} TinyASR segments.');
+      _updateJob(
+        TranscriptionJobState(
+          episodeId: episode.id,
+          stage: TranscriptionStage.completed,
+          stageLabel: 'TinyASR transcript ready (${transcript.segments.length} lines)',
+          progress: 1.0,
+          fileSizeBytes: size,
+          logLines: List<String>.from(logs),
+        ),
+      );
+      return transcript;
+    } catch (e) {
+      if (_cancelledEpisodes.contains(episode.id)) {
+        return null;
+      }
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      log('Error: $msg');
+      _updateJob(
+        TranscriptionJobState(
+          episodeId: episode.id,
+          stage: TranscriptionStage.error,
+          stageLabel: 'TinyASR failed',
+          errorMessage: msg,
+          logLines: List<String>.from(logs),
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  /// Enqueues a downloaded episode for sequential background transcription
+  /// using the user's selected engine (TinyASR offline or Whisper API).
   bool enqueueBackgroundTranscription({
     required Episode episode,
     required DownloadService downloads,
     required ProgressService progress,
   }) {
-    if (!progress.autoTranscribeDownloads || !progress.isWhisperConfigured) {
-      return false;
-    }
+    if (!progress.autoTranscribeDownloads) return false;
+    final useTinyAsr =
+        progress.transcriptionEngine == TranscriptionEngine.tinyAsr;
+    if (useTinyAsr && !tinyAsrModel.isDownloaded) return false;
+    if (!useTinyAsr && !progress.isWhisperConfigured) return false;
     if (!downloads.isDownloaded(episode.id)) return false;
     if (hasTranscript(episode.id) ||
         isTranscribing(episode.id) ||
@@ -902,9 +1035,12 @@ class TranscriptService extends ChangeNotifier {
     required ProgressService progress,
   }) async {
     await init();
-    if (!progress.autoTranscribeDownloads || !progress.isWhisperConfigured) {
-      return 0;
-    }
+    await tinyAsrModel.init();
+    if (!progress.autoTranscribeDownloads) return 0;
+    final useTinyAsr =
+        progress.transcriptionEngine == TranscriptionEngine.tinyAsr;
+    if (useTinyAsr && !tinyAsrModel.isDownloaded) return 0;
+    if (!useTinyAsr && !progress.isWhisperConfigured) return 0;
     var queued = 0;
     for (final ep in episodes) {
       if (enqueueBackgroundTranscription(
@@ -926,8 +1062,13 @@ class TranscriptService extends ChangeNotifier {
         final task = _bgQueue.removeAt(0);
         _bgQueuedIds.remove(task.episode.id);
 
+        final useTinyAsr =
+            task.progress.transcriptionEngine == TranscriptionEngine.tinyAsr;
+        final engineReady = useTinyAsr
+            ? tinyAsrModel.isDownloaded
+            : task.progress.isWhisperConfigured;
         if (!task.progress.autoTranscribeDownloads ||
-            !task.progress.isWhisperConfigured ||
+            !engineReady ||
             !task.downloads.isDownloaded(task.episode.id) ||
             hasTranscript(task.episode.id)) {
           notifyListeners();
@@ -937,11 +1078,19 @@ class TranscriptService extends ChangeNotifier {
         _bgActiveEpisodeId = task.episode.id;
         notifyListeners();
         try {
-          await transcribeViaWhisperApi(
-            episode: task.episode,
-            downloads: task.downloads,
-            progress: task.progress,
-          );
+          if (useTinyAsr) {
+            await transcribeViaTinyAsr(
+              episode: task.episode,
+              downloads: task.downloads,
+              autoDownloadAudio: false,
+            );
+          } else {
+            await transcribeViaWhisperApi(
+              episode: task.episode,
+              downloads: task.downloads,
+              progress: task.progress,
+            );
+          }
         } catch (e) {
           debugPrint(
             'TranscriptService: background transcription failed for ${task.episode.id}: $e',

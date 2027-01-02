@@ -87,6 +87,9 @@ class DictionaryService extends ChangeNotifier {
   int _entryCount = 0;
   int _verbCount = 0;
   int _fileSizeBytes = 0;
+  int _schemaVersion = 1;
+  final Map<int, String> _grammarTagsCache = {};
+  final Map<int, Map<String, List<String>>> _templatesCache = {};
   CancelToken? _cancelToken;
 
   DictionaryService({Dio? dio})
@@ -135,13 +138,35 @@ class DictionaryService extends ChangeNotifier {
     await _db?.close();
     _db = await openReadOnlyDatabase(path);
     _isDownloaded = true;
+    _schemaVersion = 1;
+    _grammarTagsCache.clear();
+    _templatesCache.clear();
     try {
       final metaRows = await _db!.query('meta');
       for (final r in metaRows) {
         final k = r['key']?.toString();
         final v = r['value']?.toString() ?? '';
+        if (k == 'version') _schemaVersion = int.tryParse(v) ?? 1;
         if (k == 'entry_count') _entryCount = int.tryParse(v) ?? 0;
         if (k == 'verb_count') _verbCount = int.tryParse(v) ?? 0;
+      }
+      if (_schemaVersion >= 2) {
+        final tagRows = await _db!.query('grammar_tags');
+        for (final r in tagRows) {
+          final id = (r['id'] as num?)?.toInt();
+          final tag = r['tag']?.toString();
+          if (id != null && tag != null) {
+            _grammarTagsCache[id] = tag;
+          }
+        }
+        final tmplRows = await _db!.query('templates');
+        for (final r in tmplRows) {
+          final id = (r['id'] as num?)?.toInt();
+          final table = _decodeConjTable(r['endings_json']?.toString());
+          if (id != null && table.isNotEmpty) {
+            _templatesCache[id] = table;
+          }
+        }
       }
     } catch (_) {}
   }
@@ -271,6 +296,9 @@ class DictionaryService extends ChangeNotifier {
     _entryCount = 0;
     _verbCount = 0;
     _fileSizeBytes = 0;
+    _schemaVersion = 1;
+    _grammarTagsCache.clear();
+    _templatesCache.clear();
     _statusMessage = null;
     notifyListeners();
   }
@@ -287,22 +315,7 @@ class DictionaryService extends ChangeNotifier {
 
     final db = _db!;
     Map<String, Object?>? entryRow = await _findEntry(db, query);
-    final inflRows = await db.query(
-      'inflections',
-      where: 'form = ?',
-      whereArgs: [query],
-      limit: 12,
-    );
-
-    final inflections = inflRows
-        .map(
-          (r) => InflectionMatch(
-            lemma: (r['lemma'] ?? '').toString(),
-            pos: (r['pos'] ?? 'verb').toString(),
-            grammarTag: (r['grammar_tag'] ?? '').toString(),
-          ),
-        )
-        .toList();
+    final inflections = await _findInflections(db, query);
 
     // Simple plural / feminine fallback if direct lookup missed
     if (entryRow == null && inflections.isEmpty) {
@@ -317,41 +330,25 @@ class DictionaryService extends ChangeNotifier {
     Map<String, List<String>> conjTable = const {};
     List<String> lemmaDefs = const [];
 
-    final directConj = await db.query(
-      'conjugations',
-      where: 'lemma = ?',
-      whereArgs: [query],
-      limit: 1,
-    );
+    final directConj = await _findConjugationTable(db, query);
     if (directConj.isNotEmpty) {
       conjLemma = query;
-      conjTable = _decodeConjTable(directConj.first['table_json']?.toString());
+      conjTable = directConj;
     } else if (inflections.isNotEmpty) {
       conjLemma = inflections.first.lemma;
-      final lemmaConj = await db.query(
-        'conjugations',
-        where: 'lemma = ?',
-        whereArgs: [conjLemma],
-        limit: 1,
-      );
-      if (lemmaConj.isNotEmpty) {
-        conjTable = _decodeConjTable(lemmaConj.first['table_json']?.toString());
-      }
+      conjTable = await _findConjugationTable(db, conjLemma);
       final lemmaEntry = await _findEntry(db, conjLemma);
       if (lemmaEntry != null) {
-        lemmaDefs = _decodeDefs(lemmaEntry['definitions_json']?.toString());
+        lemmaDefs = _extractDefs(lemmaEntry);
       }
     }
 
-    final defs = entryRow != null
-        ? _decodeDefs(entryRow['definitions_json']?.toString())
-        : const <String>[];
+    final defs = entryRow != null ? _extractDefs(entryRow) : const <String>[];
+    final rawDisplay = entryRow?['display_word']?.toString() ?? '';
 
     return DictionaryLookupResult(
       query: query,
-      displayWord: entryRow != null
-          ? (entryRow['display_word']?.toString() ?? query)
-          : query,
+      displayWord: rawDisplay.isNotEmpty ? rawDisplay : query,
       ipa: entryRow?['ipa']?.toString() ?? '',
       pos: entryRow?['pos']?.toString() ??
           (inflections.isNotEmpty ? 'verb' : ''),
@@ -362,6 +359,101 @@ class DictionaryService extends ChangeNotifier {
       lemmaDefinitions: lemmaDefs,
       conjugationTable: conjTable,
     );
+  }
+
+  Future<List<InflectionMatch>> _findInflections(
+    Database db,
+    String query,
+  ) async {
+    if (_schemaVersion >= 2) {
+      final rows = await db.query(
+        'inflections',
+        where: 'form = ?',
+        whereArgs: [query],
+        limit: 12,
+      );
+      return rows.map((r) {
+        final tid = (r['tag_id'] as num?)?.toInt() ?? 0;
+        final tag = _grammarTagsCache[tid] ?? '';
+        return InflectionMatch(
+          lemma: (r['lemma'] ?? '').toString(),
+          pos: 'verb',
+          grammarTag: tag,
+        );
+      }).toList();
+    }
+
+    final inflRows = await db.query(
+      'inflections',
+      where: 'form = ?',
+      whereArgs: [query],
+      limit: 12,
+    );
+    return inflRows
+        .map(
+          (r) => InflectionMatch(
+            lemma: (r['lemma'] ?? '').toString(),
+            pos: (r['pos'] ?? 'verb').toString(),
+            grammarTag: (r['grammar_tag'] ?? '').toString(),
+          ),
+        )
+        .toList();
+  }
+
+  Future<Map<String, List<String>>> _findConjugationTable(
+    Database db,
+    String lemma,
+  ) async {
+    if (_schemaVersion >= 2) {
+      final rows = await db.query(
+        'verbs',
+        where: 'lemma = ?',
+        whereArgs: [lemma],
+        limit: 1,
+      );
+      if (rows.isEmpty) return const {};
+      final stem = (rows.first['stem'] ?? '').toString();
+      final templateId = (rows.first['template_id'] as num?)?.toInt() ?? 0;
+      final endings = _templatesCache[templateId];
+      if (endings == null) return const {};
+      return expandVerbTemplate(stem, endings);
+    }
+
+    final rows = await db.query(
+      'conjugations',
+      where: 'lemma = ?',
+      whereArgs: [lemma],
+      limit: 1,
+    );
+    if (rows.isEmpty) return const {};
+    return _decodeConjTable(rows.first['table_json']?.toString());
+  }
+
+  /// Expands a compact Verbiste template (tense -> endings) using [stem].
+  static Map<String, List<String>> expandVerbTemplate(
+    String stem,
+    Map<String, List<String>> endingsByTense,
+  ) {
+    final out = <String, List<String>>{};
+    endingsByTense.forEach((tense, endings) {
+      out[tense] = endings
+          .map((ending) => ending == '—' ? '—' : '$stem$ending')
+          .toList();
+    });
+    return out;
+  }
+
+  static List<String> _extractDefs(Map<String, Object?> row) {
+    if (row.containsKey('defs')) {
+      final raw = row['defs']?.toString() ?? '';
+      if (raw.isEmpty) return const [];
+      return raw
+          .split('\n')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    return _decodeDefs(row['definitions_json']?.toString());
   }
 
   static Future<Map<String, Object?>?> _findEntry(

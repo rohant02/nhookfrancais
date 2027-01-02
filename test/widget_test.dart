@@ -965,6 +965,21 @@ Bienvenue sur innerFrench
     await reloaded.init();
     expect(reloaded.transcriptionEngine, TranscriptionEngine.tinyAsr);
   });
+
+  test('DictionaryService.expandVerbTemplate reconstructs conjugated forms from stem + endings', () {
+    final table = DictionaryService.expandVerbTemplate(
+      'frôl',
+      {
+        'Présent': ['e', 'es', 'e', 'ons', 'ez', 'ent'],
+        'Impératif': ['e', 'ons', 'ez'],
+        'Participe passé': ['é', 'és', 'ée', 'ées'],
+      },
+    );
+
+    expect(table['Présent'], ['frôle', 'frôles', 'frôle', 'frôlons', 'frôlez', 'frôlent']);
+    expect(table['Impératif'], ['frôle', 'frôlons', 'frôlez']);
+    expect(table['Participe passé'], ['frôlé', 'frôlés', 'frôlée', 'frôlées']);
+  });
 }
 
 class _FakeBookLibraryService extends BookLibraryService {

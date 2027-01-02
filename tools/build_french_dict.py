@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
 """
-Build the offline French-English dictionary & verb conjugation SQLite database
-(`fr_immersion_dict.sqlite.gz`) for nhook français.
+Build the compact v2 offline French-English dictionary & verb conjugation
+SQLite database (`fr_immersion_dict.sqlite.gz`) for nhook français.
 
 Sources (open-source):
+  - Kaikki.org / Wiktextract French subset from English Wiktionary (CC BY-SA 3.0)
+    https://kaikki.org/dictionary/French/kaikki.org-dictionary-French.jsonl
   - WikDict French-English TEI XML (derived from Wiktionary, CC BY-SA 3.0)
     https://download.wikdict.com/dictionaries/tei/recommended/fra-eng.tei
   - Verbiste French verb & conjugation templates (GPL v2+)
     https://raw.githubusercontent.com/gauthier-th/conjugation-fr/master/verbs-fr.xml
     https://raw.githubusercontent.com/gauthier-th/conjugation-fr/master/conjugation-fr.xml
 
+v2 storage optimizations vs v1:
+  - Stores Verbiste conjugation templates ONCE in `templates` and stores only
+    `(lemma, stem, template_id)` per verb in `verbs` (~90% smaller).
+  - Interns repeated inflection grammar tags into `grammar_tags`.
+  - Stores `display_word = ''` when identical to lowercase `word`.
+  - Stores definitions newline-delimited instead of JSON arrays.
+  - Uses `WITHOUT ROWID` primary tables + `VACUUM` + `gzip -9`.
+
 Usage:
     python tools/build_french_dict.py --out fr_immersion_dict.sqlite.gz
+    python tools/build_french_dict.py --out fr_immersion_dict.sqlite.gz --skip-kaikki
 """
 
 from __future__ import annotations
@@ -19,14 +30,17 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-import os
 import shutil
 import sqlite3
+import ssl
 import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+KAIKKI_FR_URL = (
+    "https://kaikki.org/dictionary/French/kaikki.org-dictionary-French.jsonl"
+)
 WIKDICT_URL = "https://download.wikdict.com/dictionaries/tei/recommended/fra-eng.tei"
 FREEDICT_FALLBACK_URL = (
     "https://raw.githubusercontent.com/freedict/fd-dictionaries/master/fra-eng/fra-eng.tei"
@@ -51,11 +65,42 @@ TENSE_LABELS = {
     ("participle", "past-participle"): ("Participe passé", PERSONS_PP),
 }
 
+POS_MAP = {
+    "noun": "n",
+    "verb": "v",
+    "adj": "adj",
+    "adv": "adv",
+    "prep": "prep",
+    "conj": "conj",
+    "pron": "pron",
+    "det": "det",
+    "intj": "intj",
+    "num": "num",
+    "name": "prop",
+    "phrase": "phr",
+}
+
+
+def _build_ssl_context() -> ssl.SSLContext:
+    try:
+        import certifi  # type: ignore[import-not-found]
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        pass
+    system_ca = Path("/etc/ssl/cert.pem")
+    if system_ca.exists():
+        return ssl.create_default_context(cafile=str(system_ca))
+    return ssl.create_default_context()
+
+
+_SSL_CONTEXT = _build_ssl_context()
+
 
 def download_file(url: str, dest: Path) -> None:
     print(f"Downloading {url} ...")
-    req = urllib.request.Request(url, headers={"User-Agent": "nhook-francais-dict-builder/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as out:
+    req = urllib.request.Request(url, headers={"User-Agent": "nhook-francais-dict-builder/2.0"})
+    with urllib.request.urlopen(req, timeout=300, context=_SSL_CONTEXT) as resp, open(dest, "wb") as out:
         shutil.copyfileobj(resp, out)
     print(f"  -> {dest.stat().st_size / (1024 * 1024):.2f} MB")
 
@@ -66,12 +111,50 @@ def local_name(tag: str) -> str:
     return tag
 
 
-def parse_tei_entries(tei_path: Path) -> dict[str, dict]:
-    """Stream-parses a TEI dictionary file into {lowercase_word: {ipa, pos, gender, defs}}."""
-    print(f"Parsing TEI dictionary {tei_path.name} ...")
-    entries: dict[str, dict] = {}
+def _merge_entry(
+    entries: dict[str, dict],
+    orth: str,
+    ipa: str,
+    pos: str,
+    gender: str,
+    defs: list[str],
+    max_defs: int = 8,
+) -> None:
+    if not orth or not defs:
+        return
+    clean_defs = [d.replace("\n", " ").replace("\r", " ").strip() for d in defs]
+    clean_defs = [d for d in clean_defs if d]
+    if not clean_defs:
+        return
 
-    for event, elem in ET.iterparse(str(tei_path), events=("end",)):
+    key = orth.lower()
+    existing = entries.get(key)
+    if existing is None:
+        entries[key] = {
+            "word": orth,
+            "ipa": ipa,
+            "pos": pos,
+            "gender": gender,
+            "defs": clean_defs[:max_defs],
+        }
+    else:
+        if not existing["ipa"] and ipa:
+            existing["ipa"] = ipa
+        if not existing["pos"] and pos:
+            existing["pos"] = pos
+        if not existing["gender"] and gender:
+            existing["gender"] = gender
+        for d in clean_defs:
+            if d not in existing["defs"] and len(existing["defs"]) < max_defs:
+                existing["defs"].append(d)
+
+
+def parse_tei_entries(tei_path: Path, entries: dict[str, dict]) -> int:
+    """Stream-parses a TEI dictionary file and merges into `entries`."""
+    print(f"Parsing TEI dictionary {tei_path.name} ...")
+    before = len(entries)
+
+    for _, elem in ET.iterparse(str(tei_path), events=("end",)):
         if local_name(elem.tag) != "entry":
             continue
 
@@ -107,32 +190,91 @@ def parse_tei_entries(tei_path: Path) -> dict[str, dict]:
                                 break
 
         elem.clear()
+        _merge_entry(entries, orth, ipa, pos, gender, defs)
 
-        if not orth or not defs:
-            continue
-        key = orth.lower()
-        existing = entries.get(key)
-        if existing is None:
-            entries[key] = {
-                "word": orth,
-                "ipa": ipa,
-                "pos": pos,
-                "gender": gender,
-                "defs": defs[:8],
-            }
-        else:
-            if not existing["ipa"] and ipa:
-                existing["ipa"] = ipa
-            if not existing["pos"] and pos:
-                existing["pos"] = pos
-            if not existing["gender"] and gender:
-                existing["gender"] = gender
-            for d in defs:
-                if d not in existing["defs"] and len(existing["defs"]) < 10:
-                    existing["defs"].append(d)
+    added = len(entries) - before
+    print(f"  -> Added {added:,} entries from TEI (total {len(entries):,}).")
+    return added
 
-    print(f"  -> Parsed {len(entries):,} dictionary entries.")
-    return entries
+
+def stream_parse_kaikki_french(
+    url: str,
+    entries: dict[str, dict],
+    include_form_of: bool = False,
+) -> int:
+    """Streams Kaikki.org English-Wiktionary French JSONL directly over HTTP
+    without keeping the ~565 MB raw file on disk."""
+    print(f"Streaming Kaikki French JSONL from {url} ...")
+    before = len(entries)
+    lines_read = 0
+
+    req = urllib.request.Request(url, headers={"User-Agent": "nhook-francais-dict-builder/2.0"})
+    with urllib.request.urlopen(req, timeout=300, context=_SSL_CONTEXT) as resp:
+        for raw_line in resp:
+            lines_read += 1
+            if lines_read % 100000 == 0:
+                print(f"  ... processed {lines_read:,} JSONL lines ({len(entries):,} entries)")
+            try:
+                obj = json.loads(raw_line)
+            except Exception:
+                continue
+
+            word = (obj.get("word") or "").strip()
+            if not word or len(word) > 60:
+                continue
+
+            raw_pos = (obj.get("pos") or "").strip().lower()
+            pos = POS_MAP.get(raw_pos, raw_pos)
+
+            # Skip pure inflection-of stubs unless requested (Verbiste covers verbs compactly).
+            senses = obj.get("senses") or []
+            defs: list[str] = []
+            for sense in senses:
+                if not include_form_of and sense.get("form_of"):
+                    continue
+                glosses = sense.get("glosses") or []
+                for g in glosses:
+                    g_clean = (g or "").strip()
+                    if g_clean and len(g_clean) <= 180 and g_clean not in defs:
+                        defs.append(g_clean)
+                        if len(defs) >= 6:
+                            break
+                if len(defs) >= 6:
+                    break
+
+            if not defs:
+                continue
+
+            ipa = ""
+            for s in obj.get("sounds") or []:
+                cand = (s.get("ipa") or "").strip()
+                if cand:
+                    ipa = cand.strip("/")
+                    break
+
+            gender = ""
+            for form in obj.get("forms") or []:
+                tags = form.get("tags") or []
+                if "masculine" in tags and "canonical" in tags:
+                    gender = "m"
+                    break
+                if "feminine" in tags and "canonical" in tags:
+                    gender = "f"
+                    break
+            if not gender:
+                head_tags = obj.get("head_templates") or []
+                for ht in head_tags:
+                    args = ht.get("args") or {}
+                    g = str(args.get("1") or "").strip().lower()
+                    if g in ("m", "f", "mf", "m-p", "f-p"):
+                        gender = g
+                        break
+
+            _merge_entry(entries, word, ipa, pos, gender, defs, max_defs=6)
+
+    added = len(entries) - before
+    print(f"  -> Streamed {lines_read:,} lines, added {added:,} new entries (total {len(entries):,}).")
+    return added
 
 
 def parse_verbiste(verbs_path: Path, conj_path: Path):
@@ -170,12 +312,24 @@ def parse_verbiste(verbs_path: Path, conj_path: Path):
     return templates, verbs
 
 
-def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
+def build_database(
+    out_gz: Path,
+    use_wikdict: bool = True,
+    use_kaikki: bool = True,
+) -> None:
     with tempfile.TemporaryDirectory(prefix="nhook_dict_") as tmp:
         tmp_dir = Path(tmp)
         tei_path = tmp_dir / "fra-eng.tei"
         verbs_path = tmp_dir / "verbs-fr.xml"
         conj_path = tmp_dir / "conjugation-fr.xml"
+
+        entries: dict[str, dict] = {}
+
+        if use_kaikki:
+            try:
+                stream_parse_kaikki_french(KAIKKI_FR_URL, entries)
+            except Exception as exc:
+                print(f"Kaikki stream failed ({exc}); continuing with TEI dictionary.")
 
         try:
             download_file(WIKDICT_URL if use_wikdict else FREEDICT_FALLBACK_URL, tei_path)
@@ -183,10 +337,10 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
             print(f"Primary TEI download failed ({exc}), trying fallback...")
             download_file(FREEDICT_FALLBACK_URL, tei_path)
 
+        parse_tei_entries(tei_path, entries)
+
         download_file(VERBS_URL, verbs_path)
         download_file(CONJ_URL, conj_path)
-
-        entries = parse_tei_entries(tei_path)
         templates, verbs = parse_verbiste(verbs_path, conj_path)
 
         db_path = tmp_dir / "fr_immersion_dict.sqlite"
@@ -199,48 +353,76 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
             CREATE TABLE meta (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
-            );
+            ) WITHOUT ROWID;
             CREATE TABLE entries (
                 word TEXT PRIMARY KEY,
-                display_word TEXT NOT NULL,
+                display_word TEXT NOT NULL DEFAULT '',
                 ipa TEXT NOT NULL DEFAULT '',
                 pos TEXT NOT NULL DEFAULT '',
                 gender TEXT NOT NULL DEFAULT '',
-                definitions_json TEXT NOT NULL
+                defs TEXT NOT NULL
+            ) WITHOUT ROWID;
+            CREATE TABLE templates (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                endings_json TEXT NOT NULL
+            );
+            CREATE TABLE verbs (
+                lemma TEXT PRIMARY KEY,
+                stem TEXT NOT NULL,
+                template_id INTEGER NOT NULL
+            ) WITHOUT ROWID;
+            CREATE TABLE grammar_tags (
+                id INTEGER PRIMARY KEY,
+                tag TEXT NOT NULL UNIQUE
             );
             CREATE TABLE inflections (
                 form TEXT NOT NULL,
                 lemma TEXT NOT NULL,
-                pos TEXT NOT NULL DEFAULT 'verb',
-                grammar_tag TEXT NOT NULL
-            );
-            CREATE TABLE conjugations (
-                lemma TEXT PRIMARY KEY,
-                template_name TEXT NOT NULL DEFAULT '',
-                table_json TEXT NOT NULL
+                tag_id INTEGER NOT NULL
             );
             """
         )
 
-        print("Inserting dictionary entries ...")
+        print("Inserting compact dictionary entries ...")
         cur.executemany(
-            "INSERT OR REPLACE INTO entries (word, display_word, ipa, pos, gender, definitions_json) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO entries (word, display_word, ipa, pos, gender, defs) VALUES (?, ?, ?, ?, ?, ?)",
             [
                 (
                     key,
-                    val["word"],
+                    "" if val["word"] == key else val["word"],
                     val["ipa"],
                     val["pos"],
                     val["gender"],
-                    json.dumps(val["defs"], ensure_ascii=False),
+                    "\n".join(val["defs"]),
                 )
                 for key, val in entries.items()
             ],
         )
 
-        print("Generating French verb conjugations & inflection index ...")
-        infl_batch: list[tuple[str, str, str, str]] = []
-        conj_batch: list[tuple[str, str, str]] = []
+        print("Inserting Verbiste conjugation templates ...")
+        template_ids: dict[str, int] = {}
+        template_rows: list[tuple[int, str, str]] = []
+        for idx, (tmpl_name, t_data) in enumerate(sorted(templates.items()), start=1):
+            template_ids[tmpl_name] = idx
+            compact_endings: dict[str, list[str]] = {}
+            for (mood, tense), persons in t_data.items():
+                tense_label, _ = TENSE_LABELS[(mood, tense)]
+                compact_endings[tense_label] = [
+                    endings[0] if endings else "—" for endings in persons
+                ]
+            template_rows.append(
+                (idx, tmpl_name, json.dumps(compact_endings, ensure_ascii=False, separators=(",", ":")))
+            )
+        cur.executemany(
+            "INSERT INTO templates (id, name, endings_json) VALUES (?, ?, ?)",
+            template_rows,
+        )
+
+        print("Generating verb index & interned inflections ...")
+        tag_ids: dict[str, int] = {}
+        verb_rows: list[tuple[str, str, int]] = []
+        infl_batch: list[tuple[str, str, int]] = []
         total_infl = 0
 
         for inf, tmpl_name in verbs:
@@ -249,43 +431,38 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
             else:
                 termination = ""
 
-            if termination and inf.endswith(termination):
-                stem = inf[: len(inf) - len(termination)]
-            else:
-                stem = inf
+            stem = (
+                inf[: len(inf) - len(termination)]
+                if termination and inf.endswith(termination)
+                else inf
+            )
+            verb_rows.append((inf, stem, template_ids[tmpl_name]))
 
             t_data = templates[tmpl_name]
-            table_for_verb: dict[str, list[str]] = {}
-            seen_infl_for_verb: set[tuple[str, str]] = set()
-
+            seen_infl_for_verb: set[tuple[str, int]] = set()
             for (mood, tense), persons in t_data.items():
                 tense_label, person_labels = TENSE_LABELS[(mood, tense)]
-                tense_forms: list[str] = []
-
                 for idx, endings in enumerate(persons):
                     p_label = person_labels[idx] if idx < len(person_labels) else ""
                     if not endings:
-                        tense_forms.append("—")
                         continue
-                    primary = stem + endings[0]
-                    tense_forms.append(primary)
+                    tag = f"{tense_label} • {p_label}" if p_label else tense_label
+                    tid = tag_ids.get(tag)
+                    if tid is None:
+                        tid = len(tag_ids) + 1
+                        tag_ids[tag] = tid
                     for ending in endings:
                         form = (stem + ending).strip().lower()
                         if not form:
                             continue
-                        tag = f"{tense_label} • {p_label}" if p_label else tense_label
-                        pair = (form, tag)
+                        pair = (form, tid)
                         if pair not in seen_infl_for_verb:
                             seen_infl_for_verb.add(pair)
-                            infl_batch.append((form, inf, "verb", tag))
-
-                table_for_verb[tense_label] = tense_forms
-
-            conj_batch.append((inf, tmpl_name, json.dumps(table_for_verb, ensure_ascii=False)))
+                            infl_batch.append((form, inf, tid))
 
             if len(infl_batch) >= 25000:
                 cur.executemany(
-                    "INSERT INTO inflections (form, lemma, pos, grammar_tag) VALUES (?, ?, ?, ?)",
+                    "INSERT INTO inflections (form, lemma, tag_id) VALUES (?, ?, ?)",
                     infl_batch,
                 )
                 total_infl += len(infl_batch)
@@ -293,15 +470,19 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
 
         if infl_batch:
             cur.executemany(
-                "INSERT INTO inflections (form, lemma, pos, grammar_tag) VALUES (?, ?, ?, ?)",
+                "INSERT INTO inflections (form, lemma, tag_id) VALUES (?, ?, ?)",
                 infl_batch,
             )
             total_infl += len(infl_batch)
             infl_batch.clear()
 
         cur.executemany(
-            "INSERT OR REPLACE INTO conjugations (lemma, template_name, table_json) VALUES (?, ?, ?)",
-            conj_batch,
+            "INSERT OR REPLACE INTO verbs (lemma, stem, template_id) VALUES (?, ?, ?)",
+            verb_rows,
+        )
+        cur.executemany(
+            "INSERT INTO grammar_tags (id, tag) VALUES (?, ?)",
+            [(tid, tag) for tag, tid in tag_ids.items()],
         )
 
         print("Creating indexes & vacuuming ...")
@@ -309,11 +490,15 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
         cur.executemany(
             "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
             [
-                ("version", "1"),
+                ("version", "2"),
                 ("entry_count", str(len(entries))),
-                ("verb_count", str(len(conj_batch))),
+                ("verb_count", str(len(verb_rows))),
+                ("template_count", str(len(template_rows))),
                 ("inflection_count", str(total_infl)),
-                ("license", "WikDict/Wiktionary CC BY-SA 3.0 + Verbiste GPL v2+"),
+                (
+                    "license",
+                    "Kaikki/Wiktionary + WikDict CC BY-SA 3.0 + Verbiste GPL v2+",
+                ),
             ],
         )
         conn.commit()
@@ -322,8 +507,9 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
 
         raw_mb = db_path.stat().st_size / (1024 * 1024)
         print(
-            f"Built SQLite DB ({raw_mb:.2f} MB): "
-            f"{len(entries):,} entries, {len(conj_batch):,} verbs, {total_infl:,} inflections."
+            f"Built v2 SQLite DB ({raw_mb:.2f} MB): "
+            f"{len(entries):,} entries, {len(verb_rows):,} verbs "
+            f"({len(template_rows)} templates), {total_infl:,} inflections."
         )
 
         out_gz.parent.mkdir(parents=True, exist_ok=True)
@@ -334,7 +520,9 @@ def build_database(out_gz: Path, use_wikdict: bool = True) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build nhook français offline dictionary DB.")
+    parser = argparse.ArgumentParser(
+        description="Build nhook français v2 compact offline dictionary DB."
+    )
     parser.add_argument(
         "--out",
         default="fr_immersion_dict.sqlite.gz",
@@ -345,8 +533,17 @@ def main() -> int:
         action="store_true",
         help="Use smaller FreeDict TEI instead of WikDict",
     )
+    parser.add_argument(
+        "--skip-kaikki",
+        action="store_true",
+        help="Skip Kaikki.org English-Wiktionary French stream (faster build)",
+    )
     args = parser.parse_args()
-    build_database(Path(args.out), use_wikdict=not args.freedict_only)
+    build_database(
+        Path(args.out),
+        use_wikdict=not args.freedict_only,
+        use_kaikki=not args.skip_kaikki,
+    )
     return 0
 
 

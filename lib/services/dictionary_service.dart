@@ -74,7 +74,7 @@ class DictionaryLookupResult {
 
 class DictionaryService extends ChangeNotifier {
   static const String defaultDictionaryUrl =
-      'https://github.com/rohant02/innerfrench-player/releases/download/dict-v1/fr_immersion_dict.sqlite.gz';
+      'https://github.com/rohant02/innerfrench-player/releases/download/dict-v2/fr_immersion_dict.sqlite.gz';
   static const String _dbFileName = 'fr_immersion_dict.sqlite';
 
   final Dio _dio;

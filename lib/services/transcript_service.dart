@@ -129,10 +129,7 @@ class FormattedWhisperError {
   final String message;
   final String details;
 
-  const FormattedWhisperError({
-    required this.message,
-    required this.details,
-  });
+  const FormattedWhisperError({required this.message, required this.details});
 }
 
 class WhisperConnectionResult {
@@ -190,8 +187,9 @@ class TranscriptService extends ChangeNotifier {
   Future<void> init() async {
     if (_initialized) return;
     final docs = await getApplicationDocumentsDirectory();
-    _transcriptsDir =
-        Directory('${docs.path}${Platform.pathSeparator}transcripts');
+    _transcriptsDir = Directory(
+      '${docs.path}${Platform.pathSeparator}transcripts',
+    );
     if (!await _transcriptsDir.exists()) {
       await _transcriptsDir.create(recursive: true);
     }
@@ -284,13 +282,17 @@ class TranscriptService extends ChangeNotifier {
           return parsed;
         }
       } catch (e) {
-        debugPrint('TranscriptService: failed to parse saved $episodeId.json: $e');
+        debugPrint(
+          'TranscriptService: failed to parse saved $episodeId.json: $e',
+        );
       }
     }
 
     // 2. Check optional bundled asset (assets/transcripts/<episodeId>.json)
     try {
-      final raw = await rootBundle.loadString('assets/transcripts/$episodeId.json');
+      final raw = await rootBundle.loadString(
+        'assets/transcripts/$episodeId.json',
+      );
       final parsed = EpisodeTranscript.fromWhisperJson(episodeId, raw);
       if (!parsed.isEmpty) {
         _cache[episodeId] = parsed;
@@ -367,7 +369,9 @@ class TranscriptService extends ChangeNotifier {
     }
 
     if (parsed.isEmpty) {
-      throw const FormatException('No transcript segments found in the selected file.');
+      throw const FormatException(
+        'No transcript segments found in the selected file.',
+      );
     }
 
     await saveTranscript(parsed);
@@ -462,8 +466,11 @@ class TranscriptService extends ChangeNotifier {
       final status = res.statusCode ?? 0;
 
       if (status == 200) {
-        var modelInfo = 'Auth verified on ${uri.host} (${sw.elapsedMilliseconds} ms).';
-        if (res.data is Map && (res.data as Map)['data'] is List && trimmedModel.isNotEmpty) {
+        var modelInfo =
+            'Auth verified on ${uri.host} (${sw.elapsedMilliseconds} ms).';
+        if (res.data is Map &&
+            (res.data as Map)['data'] is List &&
+            trimmedModel.isNotEmpty) {
           final models = ((res.data as Map)['data'] as List)
               .whereType<Map>()
               .map((m) => m['id']?.toString() ?? '')
@@ -519,7 +526,8 @@ class TranscriptService extends ChangeNotifier {
       return WhisperConnectionResult(
         ok: false,
         title: 'Unexpected response (HTTP $status)',
-        details: '${uri.host} returned HTTP $status: ${_extractServerMessage(res.data)}',
+        details:
+            '${uri.host} returned HTTP $status: ${_extractServerMessage(res.data)}',
         latencyMs: sw.elapsedMilliseconds,
       );
     } catch (e) {
@@ -556,9 +564,12 @@ class TranscriptService extends ChangeNotifier {
           episodeId: episode.id,
           stage: TranscriptionStage.error,
           stageLabel: 'Configuration required',
-          errorMessage: 'Configure a valid Whisper endpoint URL in Settings first.',
+          errorMessage:
+              'Configure a valid Whisper endpoint URL in Settings first.',
           errorDetails: 'Current endpoint: "$endpoint"',
-          logLines: const ['Failed: Whisper endpoint URL is missing or invalid.'],
+          logLines: const [
+            'Failed: Whisper endpoint URL is missing or invalid.',
+          ],
         ),
       );
       return null;
@@ -571,9 +582,9 @@ class TranscriptService extends ChangeNotifier {
           episodeId: episode.id,
           stage: TranscriptionStage.error,
           stageLabel: 'API key missing',
-          errorMessage:
-              'Add your Groq / OpenAI API key in Settings (or point to a local faster-whisper server).',
-          errorDetails: 'Endpoint $hostLabel requires an Authorization Bearer token.',
+          errorMessage: 'Add your Groq / OpenAI API key in Settings (or point to a local faster-whisper server).',
+          errorDetails:
+              'Endpoint $hostLabel requires an Authorization Bearer token.',
           logLines: ['Failed: No API key configured for $hostLabel.'],
         ),
       );
@@ -681,7 +692,9 @@ class TranscriptService extends ChangeNotifier {
           'Step 2 done: Split into $totalChunks frame-aligned MP3 parts (each ≤18 MB).',
         );
       } else {
-        logs.add('Step 2 done: Single upload ($sizeMb MB, under 25 MB API cap).');
+        logs.add(
+          'Step 2 done: Single upload ($sizeMb MB, under 25 MB API cap).',
+        );
       }
 
       // Stage 3..5: Upload & transcribe chunk by chunk, saving progressively!
@@ -690,7 +703,8 @@ class TranscriptService extends ChangeNotifier {
       EpisodeTranscript? latestMerged;
 
       for (final chunk in chunkPlan.chunks) {
-        if (_cancelledEpisodes.contains(episode.id) || cancelToken.isCancelled) {
+        if (_cancelledEpisodes.contains(episode.id) ||
+            cancelToken.isCancelled) {
           break;
         }
 
@@ -742,7 +756,8 @@ class TranscriptService extends ChangeNotifier {
           },
         );
 
-        if (_cancelledEpisodes.contains(episode.id) || cancelToken.isCancelled) {
+        if (_cancelledEpisodes.contains(episode.id) ||
+            cancelToken.isCancelled) {
           break;
         }
 
@@ -754,7 +769,10 @@ class TranscriptService extends ChangeNotifier {
           totalChunks: totalChunks,
         );
 
-        final parsedChunk = EpisodeTranscript.fromWhisperJson(episode.id, rawJson);
+        final parsedChunk = EpisodeTranscript.fromWhisperJson(
+          episode.id,
+          rawJson,
+        );
         if (parsedChunk.isEmpty) {
           throw Exception(
             'Whisper returned HTTP 200 but 0 transcript segments for part $partNum/$totalChunks.',
@@ -779,7 +797,8 @@ class TranscriptService extends ChangeNotifier {
         if (partNum < totalChunks) {
           setStage(
             stage: TranscriptionStage.uploading,
-            label: 'Part $partNum/$totalChunks live! Preparing part ${partNum + 1}/$totalChunks...',
+            label:
+                'Part $partNum/$totalChunks live! Preparing part ${partNum + 1}/$totalChunks...',
             clearProgress: true,
             currentChunk: partNum + 1,
             totalChunks: totalChunks,
@@ -967,7 +986,8 @@ class TranscriptService extends ChangeNotifier {
         TranscriptionJobState(
           episodeId: episode.id,
           stage: TranscriptionStage.completed,
-          stageLabel: 'TinyASR transcript ready (${transcript.segments.length} lines)',
+          stageLabel:
+              'TinyASR transcript ready (${transcript.segments.length} lines)',
           progress: 1.0,
           fileSizeBytes: size,
           logLines: List<String>.from(logs),
@@ -1197,7 +1217,9 @@ class TranscriptService extends ChangeNotifier {
     String? endpoint,
     int? fileSizeBytes,
   }) {
-    final host = endpoint != null ? (Uri.tryParse(endpoint)?.host ?? endpoint) : 'Whisper API';
+    final host = endpoint != null
+        ? (Uri.tryParse(endpoint)?.host ?? endpoint)
+        : 'Whisper API';
 
     if (error is Mp3ChunkException) {
       return FormattedWhisperError(
@@ -1209,20 +1231,29 @@ class TranscriptService extends ChangeNotifier {
     if (error is DioException) {
       final status = error.response?.statusCode;
       final serverMsg = _extractServerMessage(error.response?.data);
-      final rawSnippet = _truncate((error.response?.data ?? '').toString(), 400);
+      final rawSnippet = _truncate(
+        (error.response?.data ?? '').toString(),
+        400,
+      );
 
       if (status != null) {
         final summary = switch (status) {
-          401 => 'Invalid API key (HTTP 401) on $host. Check your key in Settings.',
-          403 => 'Access forbidden (HTTP 403) on $host. Verify API key permissions/billing.',
-          404 => 'Endpoint or model not found (HTTP 404) on $host. Check URL & model name.',
+          401 =>
+            'Invalid API key (HTTP 401) on $host. Check your key in Settings.',
+          403 =>
+            'Access forbidden (HTTP 403) on $host. Verify API key permissions/billing.',
+          404 =>
+            'Endpoint or model not found (HTTP 404) on $host. Check URL & model name.',
           413 =>
             'File rejected as too large (HTTP 413 Payload Too Large) by $host. Try a smaller chunk cap or local faster-whisper.',
           429 =>
             'Rate limit or quota exceeded (HTTP 429) on $host. Wait a moment or check account quota.',
-          400 => 'Request rejected (HTTP 400) by $host${serverMsg.isNotEmpty ? ': $serverMsg' : '.'}',
-          >= 500 => 'Server error (HTTP $status) on $host. Please retry in a moment.',
-          _ => 'HTTP $status from $host${serverMsg.isNotEmpty ? ': $serverMsg' : '.'}',
+          400 =>
+            'Request rejected (HTTP 400) by $host${serverMsg.isNotEmpty ? ': $serverMsg' : '.'}',
+          >= 500 =>
+            'Server error (HTTP $status) on $host. Please retry in a moment.',
+          _ =>
+            'HTTP $status from $host${serverMsg.isNotEmpty ? ': $serverMsg' : '.'}',
         };
         final details = [
           'Endpoint: ${endpoint ?? host}',
@@ -1230,7 +1261,8 @@ class TranscriptService extends ChangeNotifier {
           if (fileSizeBytes != null && fileSizeBytes > 0)
             'Episode size: ${(fileSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
           if (serverMsg.isNotEmpty) 'Server message: $serverMsg',
-          if (rawSnippet.isNotEmpty && rawSnippet != serverMsg) 'Raw response: $rawSnippet',
+          if (rawSnippet.isNotEmpty && rawSnippet != serverMsg)
+            'Raw response: $rawSnippet',
         ].join('\n');
         return FormattedWhisperError(message: summary, details: details);
       }
@@ -1246,11 +1278,13 @@ class TranscriptService extends ChangeNotifier {
           'Could not connect to $host. Check internet, Wi-Fi, or local server IP.',
         DioExceptionType.badCertificate =>
           'SSL/TLS certificate error connecting to $host.',
-        _ => 'Network error communicating with $host: ${error.message ?? error.type.name}',
+        _ =>
+          'Network error communicating with $host: ${error.message ?? error.type.name}',
       };
       return FormattedWhisperError(
         message: typeMsg,
-        details: 'Endpoint: ${endpoint ?? host}\nDioError: ${error.type.name}\n${error.error ?? error.message ?? ''}',
+        details:
+            'Endpoint: ${endpoint ?? host}\nDioError: ${error.type.name}\n${error.error ?? error.message ?? ''}',
       );
     }
 

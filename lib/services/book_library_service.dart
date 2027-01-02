@@ -110,7 +110,9 @@ class BookLibraryService extends ChangeNotifier {
     final destFile = File('${_booksDir.path}${Platform.pathSeparator}$id.$ext');
     await destFile.writeAsBytes(bytes, flush: true);
 
-    final baseName = picked.name.replaceAll(RegExp(r'\.(epub|pdf)$', caseSensitive: false), '').trim();
+    final baseName = picked.name
+        .replaceAll(RegExp(r'\.(epub|pdf)$', caseSensitive: false), '')
+        .trim();
     var title = baseName.isNotEmpty ? baseName : 'Untitled Book';
     var author = '';
     var coverPath = '';

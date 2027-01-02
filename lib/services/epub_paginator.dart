@@ -131,7 +131,10 @@ class EpubPaginator {
       if (spanStart >= safeEnd) break;
 
       final localStart = (safeStart - spanStart).clamp(0, span.text.length);
-      final localEnd = (safeEnd - spanStart).clamp(localStart, span.text.length);
+      final localEnd = (safeEnd - spanStart).clamp(
+        localStart,
+        span.text.length,
+      );
       final piece = span.text.substring(localStart, localEnd);
       if (piece.isNotEmpty) {
         out.add(
@@ -203,8 +206,8 @@ class EpubPaginator {
       final effectiveWidth = isQuote
           ? (contentWidth - 26.5).clamp(40.0, contentWidth)
           : isList
-              ? (contentWidth - 18.0).clamp(40.0, contentWidth)
-              : contentWidth;
+          ? (contentWidth - 18.0).clamp(40.0, contentWidth)
+          : contentWidth;
 
       var charCursor = 0;
       while (charCursor < block.text.length) {
@@ -226,7 +229,9 @@ class EpubPaginator {
             TextSpan(
               text: run.text,
               style: baseStyle.copyWith(
-                fontStyle: run.isItalic ? FontStyle.italic : baseStyle.fontStyle,
+                fontStyle: run.isItalic
+                    ? FontStyle.italic
+                    : baseStyle.fontStyle,
                 fontWeight: run.isBold ? FontWeight.w700 : baseStyle.fontWeight,
               ),
             ),

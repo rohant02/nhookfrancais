@@ -98,8 +98,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   child: Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 30),
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 30,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                       Expanded(
@@ -152,7 +154,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                   boxShadow: [
                                     BoxShadow(
                                       color: InnerFrenchColors.cobalt
-                                          .withValues(alpha: isDark ? 0.45 : 0.25),
+                                          .withValues(
+                                            alpha: isDark ? 0.45 : 0.25,
+                                          ),
                                       blurRadius: 32,
                                       offset: const Offset(0, 14),
                                     ),
@@ -177,7 +181,8 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                               ),
                               ValueListenableBuilder<bool>(
                                 valueListenable: widget
-                                    .audioHandler.isOfflinePlaybackNotifier,
+                                    .audioHandler
+                                    .isOfflinePlaybackNotifier,
                                 builder: (context, isOffline, _) {
                                   return Container(
                                     margin: const EdgeInsets.all(10),
@@ -189,7 +194,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                       color: isOffline
                                           ? InnerFrenchColors.mint
                                           : InnerFrenchColors.midnight
-                                              .withValues(alpha: 0.78),
+                                                .withValues(alpha: 0.78),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Row(
@@ -268,10 +273,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                     ? total.inMilliseconds.toDouble()
                                     : 1.0;
                                 final effectiveMs =
-                                    (_draggingMs ?? livePos.inMilliseconds.toDouble())
+                                    (_draggingMs ??
+                                            livePos.inMilliseconds.toDouble())
                                         .clamp(0.0, maxMs);
-                                final displayPos =
-                                    Duration(milliseconds: effectiveMs.round());
+                                final displayPos = Duration(
+                                  milliseconds: effectiveMs.round(),
+                                );
                                 final remaining = total > displayPos
                                     ? total - displayPos
                                     : Duration.zero;
@@ -279,12 +286,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 return Column(
                                   children: [
                                     SliderTheme(
-                                      data: Theme.of(context)
-                                          .sliderTheme
-                                          .copyWith(
-                                            trackShape:
-                                                const RoundedRectSliderTrackShape(),
-                                          ),
+                                      data: Theme.of(context).sliderTheme.copyWith(
+                                        trackShape:
+                                            const RoundedRectSliderTrackShape(),
+                                      ),
                                       child: Slider(
                                         min: 0,
                                         max: maxMs,
@@ -301,7 +306,8 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                     ),
                                     Padding(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6),
+                                        horizontal: 6,
+                                      ),
                                       child: Row(
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
@@ -339,7 +345,8 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                           builder: (context, stateSnap) {
                             final state = stateSnap.data;
                             final playing = state?.playing ?? false;
-                            final loading = state?.processingState ==
+                            final loading =
+                                state?.processingState ==
                                     AudioProcessingState.loading ||
                                 state?.processingState ==
                                     AudioProcessingState.buffering;
@@ -349,15 +356,20 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                               children: [
                                 IconButton(
                                   tooltip: 'Rewind 10s',
-                                  icon: const Icon(Icons.replay_10_rounded,
-                                      size: 30),
-                                  onPressed: () => widget.audioHandler
-                                      .skipBy(const Duration(seconds: -10)),
+                                  icon: const Icon(
+                                    Icons.replay_10_rounded,
+                                    size: 30,
+                                  ),
+                                  onPressed: () => widget.audioHandler.skipBy(
+                                    const Duration(seconds: -10),
+                                  ),
                                 ),
                                 IconButton(
                                   tooltip: 'Rewind 5s',
-                                  icon: const Icon(Icons.replay_5_rounded,
-                                      size: 32),
+                                  icon: const Icon(
+                                    Icons.replay_5_rounded,
+                                    size: 32,
+                                  ),
                                   onPressed: widget.audioHandler.rewind5s,
                                 ),
                                 GestureDetector(
@@ -374,10 +386,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                           : InnerFrenchColors.cobalt,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: (isDark
-                                                  ? InnerFrenchColors.mint
-                                                  : InnerFrenchColors.cobalt)
-                                              .withValues(alpha: 0.35),
+                                          color:
+                                              (isDark
+                                                      ? InnerFrenchColors.mint
+                                                      : InnerFrenchColors
+                                                            .cobalt)
+                                                  .withValues(alpha: 0.35),
                                           blurRadius: 18,
                                           offset: const Offset(0, 6),
                                         ),
@@ -409,10 +423,13 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 ),
                                 IconButton(
                                   tooltip: 'Forward 10s',
-                                  icon: const Icon(Icons.forward_10_rounded,
-                                      size: 32),
-                                  onPressed: () => widget.audioHandler
-                                      .skipBy(const Duration(seconds: 10)),
+                                  icon: const Icon(
+                                    Icons.forward_10_rounded,
+                                    size: 32,
+                                  ),
+                                  onPressed: () => widget.audioHandler.skipBy(
+                                    const Duration(seconds: 10),
+                                  ),
                                 ),
                                 StreamBuilder<double>(
                                   stream: widget.audioHandler.speedStream,
@@ -422,15 +439,17 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                     return TextButton(
                                       onPressed: () {
                                         final idx = _speeds.indexWhere(
-                                            (s) => (s - speed).abs() < 0.03);
-                                        final next = _speeds[
-                                            (idx + 1) % _speeds.length];
+                                          (s) => (s - speed).abs() < 0.03,
+                                        );
+                                        final next =
+                                            _speeds[(idx + 1) % _speeds.length];
                                         widget.audioHandler.setSpeed(next);
                                       },
                                       style: TextButton.styleFrom(
                                         minimumSize: const Size(52, 40),
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 8),
+                                          horizontal: 8,
+                                        ),
                                       ),
                                       child: Text(
                                         '${speed}x',
@@ -460,7 +479,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                             return Center(
                               child: Wrap(
                                 spacing: 8,
-                                children: const [0.8, 0.9, 1.0, 1.1, 1.2].map((s) {
+                                children: const [0.8, 0.9, 1.0, 1.1, 1.2].map((
+                                  s,
+                                ) {
                                   final selected = (current - s).abs() < 0.03;
                                   return ChoiceChip(
                                     label: Text('${s}x'),
@@ -608,9 +629,9 @@ class _DownloadActionIcon extends StatelessWidget {
               await downloadService.downloadEpisode(episode);
             } catch (e) {
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Download failed: $e')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('Download failed: $e')));
               }
             }
           },

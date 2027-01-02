@@ -8,10 +8,7 @@ import 'save_vocab_sheet.dart';
 class VocabPage extends StatefulWidget {
   final VocabService vocabService;
 
-  const VocabPage({
-    super.key,
-    required this.vocabService,
-  });
+  const VocabPage({super.key, required this.vocabService});
 
   @override
   State<VocabPage> createState() => _VocabPageState();
@@ -35,9 +32,7 @@ class _VocabPageState extends State<VocabPage> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SaveVocabSheet(
-        vocabService: widget.vocabService,
-      ),
+      builder: (_) => SaveVocabSheet(vocabService: widget.vocabService),
     );
   }
 
@@ -47,14 +42,15 @@ class _VocabPageState extends State<VocabPage> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SaveVocabSheet(
-        vocabService: widget.vocabService,
-        existing: item,
-      ),
+      builder: (_) =>
+          SaveVocabSheet(vocabService: widget.vocabService, existing: item),
     );
   }
 
-  Future<void> _exportAnki(List<VocabItem> items, {required bool asApkg}) async {
+  Future<void> _exportAnki(
+    List<VocabItem> items, {
+    required bool asApkg,
+  }) async {
     if (items.isEmpty || _exporting) return;
     setState(() => _exporting = true);
     try {
@@ -65,9 +61,8 @@ class _VocabPageState extends State<VocabPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -160,7 +155,8 @@ class _VocabPageState extends State<VocabPage> {
                       controller: _searchCtrl,
                       onChanged: (v) => setState(() => _query = v),
                       decoration: InputDecoration(
-                        hintText: 'Search saved words, translations, context...',
+                        hintText:
+                            'Search saved words, translations, context...',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _query.isNotEmpty
                             ? IconButton(
@@ -256,8 +252,9 @@ class _VocabPageState extends State<VocabPage> {
                                   icon: const Icon(Icons.add_rounded),
                                   label: const Text(
                                     'Add First Phrase',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w800),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ],

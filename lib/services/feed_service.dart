@@ -63,9 +63,6 @@ class FeedService {
     );
     final xml = response.data ?? '';
     await cache.writeAsString(xml);
-    return (
-      episodes: parseEpisodesXml(xml, source: source),
-      fromCache: false,
-    );
+    return (episodes: parseEpisodesXml(xml, source: source), fromCache: false);
   }
 }

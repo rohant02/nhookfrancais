@@ -114,15 +114,17 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
       final clampedChapter = _chapterIndex.clamp(0, parsed.chapters.length - 1);
       final chapter = parsed.chapters[clampedChapter];
-      final maxBlock =
-          chapter.blocks.isNotEmpty ? chapter.blocks.length - 1 : 0;
+      final maxBlock = chapter.blocks.isNotEmpty
+          ? chapter.blocks.length - 1
+          : 0;
       final savedSameChapter = clampedChapter == _bookSnapshot.lastChapterIndex;
       final restoredBlock = savedSameChapter
           ? _bookSnapshot.lastBlockIndex.clamp(0, maxBlock)
           : 0;
       final restoredChar = savedSameChapter ? _bookSnapshot.lastCharOffset : 0;
-      final restoredProgress =
-          savedSameChapter ? _bookSnapshot.chapterProgress.clamp(0.0, 1.0) : 0.0;
+      final restoredProgress = savedSameChapter
+          ? _bookSnapshot.chapterProgress.clamp(0.0, 1.0)
+          : 0.0;
 
       if (!mounted) return;
       setState(() {
@@ -143,8 +145,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             chapter: chapter,
             restoredBlock: restoredBlock,
             restoredChar: restoredChar,
-            legacyScrollOffset:
-                savedSameChapter ? _bookSnapshot.lastScrollOffset : 0.0,
+            legacyScrollOffset: savedSameChapter
+                ? _bookSnapshot.lastScrollOffset
+                : 0.0,
           );
         }
         _hasRestored = true;
@@ -183,8 +186,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         final renderObj = ctx.findRenderObject();
         if (renderObj is RenderBox && renderObj.hasSize) {
           final frac = (restoredChar / blockText.length).clamp(0.0, 0.95);
-          final target = (renderObj.size.height * frac)
-              .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+          final target = (renderObj.size.height * frac).clamp(
+            pos.minScrollExtent,
+            pos.maxScrollExtent,
+          );
           _scrollController.jumpTo(target);
         }
       }
@@ -212,7 +217,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   void _captureAndPersistScrollProgress({bool updateState = true}) {
     final epub = _epub;
-    if (!_hasRestored || epub == null || _chapterIndex >= epub.chapters.length) {
+    if (!_hasRestored ||
+        epub == null ||
+        _chapterIndex >= epub.chapters.length) {
       return;
     }
     if (!_scrollController.hasClients) {
@@ -288,7 +295,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       progress = 1.0;
     }
 
-    final changed = blockIdx != _currentBlockIndex ||
+    final changed =
+        blockIdx != _currentBlockIndex ||
         charOffset != _currentCharOffset ||
         (progress - _chapterProgress).abs() > 0.005;
 
@@ -307,8 +315,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (epub == null) return;
     final scrollOffset =
         (_scrollController.hasClients && _scrollController.position.hasPixels)
-            ? math.max(0.0, _scrollController.offset)
-            : _bookSnapshot.lastScrollOffset;
+        ? math.max(0.0, _scrollController.offset)
+        : _bookSnapshot.lastScrollOffset;
     widget.bookLibraryService.updateEpubProgress(
       bookId: _bookSnapshot.id,
       chapterIndex: _chapterIndex,
@@ -478,12 +486,17 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     String? fullContextText,
     int contextCharOffset = 0,
   }) {
-    final style =
-        EpubPaginator.buildBlockTextStyle(block, _settings, palette.text);
+    final style = EpubPaginator.buildBlockTextStyle(
+      block,
+      _settings,
+      palette.text,
+    );
     final align = EpubPaginator.blockTextAlign(block, _settings);
-    final indent = overrideIndent ??
+    final indent =
+        overrideIndent ??
         EpubPaginator.blockIndent(block, prevBlock, _settings);
-    final pad = overridePadding ??
+    final pad =
+        overridePadding ??
         EpubPaginator.blockPadding(block, prevBlock, _settings);
 
     Widget textWidget = TappableFrenchText(
@@ -537,7 +550,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Widget _buildEndOfChapterCard(EpubChapter chapter, EpubReaderPalette palette) {
+  Widget _buildEndOfChapterCard(
+    EpubChapter chapter,
+    EpubReaderPalette palette,
+  ) {
     final epub = _epub!;
     final hasNext = _chapterIndex < epub.chapters.length - 1;
     return Padding(
@@ -598,8 +614,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Widget _buildScrollReader(EpubChapter chapter, EpubReaderPalette palette) {
     final blocks = chapter.blocks;
-    final clampedAnchor =
-        blocks.isEmpty ? 0 : _anchorBlockIndex.clamp(0, blocks.length - 1);
+    final clampedAnchor = blocks.isEmpty
+        ? 0
+        : _anchorBlockIndex.clamp(0, blocks.length - 1);
     final hPad = _settings.horizontalMargin;
 
     return NotificationListener<ScrollNotification>(
@@ -700,11 +717,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     return LayoutBuilder(
       builder: (context, constraints) {
         final colWidth = math.min(constraints.maxWidth, 640.0);
-        final contentWidth =
-            (colWidth - _settings.horizontalMargin * 2).clamp(60.0, 640.0);
+        final contentWidth = (colWidth - _settings.horizontalMargin * 2).clamp(
+          60.0,
+          640.0,
+        );
         const verticalPad = 12.0;
-        final contentHeight =
-            (constraints.maxHeight - verticalPad * 2).clamp(80.0, 4000.0);
+        final contentHeight = (constraints.maxHeight - verticalPad * 2).clamp(
+          80.0,
+          4000.0,
+        );
 
         final pKey = [
           _chapterIndex,
@@ -737,7 +758,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           final oldCtrl = _pageController;
           _pageController = PageController(initialPage: targetPage);
           if (oldCtrl != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => oldCtrl.dispose());
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => oldCtrl.dispose(),
+            );
           }
 
           if (_cachedPages.isNotEmpty) {
@@ -759,10 +782,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         }
 
         final pages = _cachedPages;
-        final sidePad = math.max(
-          0.0,
-          (constraints.maxWidth - colWidth) / 2,
-        ) +
+        final sidePad =
+            math.max(0.0, (constraints.maxWidth - colWidth) / 2) +
             _settings.horizontalMargin;
         final tapZoneWidth = (constraints.maxWidth * 0.14).clamp(32.0, 72.0);
 
@@ -841,8 +862,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     EpubReaderPalette palette,
   ) {
     final block = chapter.blocks[slice.blockIndex];
-    final prev =
-        slice.blockIndex > 0 ? chapter.blocks[slice.blockIndex - 1] : null;
+    final prev = slice.blockIndex > 0
+        ? chapter.blocks[slice.blockIndex - 1]
+        : null;
     final fullPad = EpubPaginator.blockPadding(block, prev, _settings);
     final indent = slice.isContinuation
         ? 0.0
@@ -878,14 +900,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final epub = _epub;
     final currentChapter =
         (epub != null && _chapterIndex < epub.chapters.length)
-            ? epub.chapters[_chapterIndex]
-            : null;
+        ? epub.chapters[_chapterIndex]
+        : null;
     final totalChapters = epub?.chapters.length ?? 0;
     final bookPercent = totalChapters > 0
-        ? (((_chapterIndex + _chapterProgress.clamp(0.0, 1.0)) / totalChapters) *
-                100)
-            .round()
-            .clamp(0, 100)
+        ? (((_chapterIndex + _chapterProgress.clamp(0.0, 1.0)) /
+                      totalChapters) *
+                  100)
+              .round()
+              .clamp(0, 100)
         : 0;
 
     return Scaffold(
@@ -935,8 +958,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                           final selected = i == _chapterIndex;
                           return ListTile(
                             selected: selected,
-                            selectedTileColor:
-                                palette.accent.withValues(alpha: 0.12),
+                            selectedTileColor: palette.accent.withValues(
+                              alpha: 0.12,
+                            ),
                             leading: Text(
                               '${i + 1}',
                               style: TextStyle(
@@ -970,439 +994,411 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               ),
             ),
       body: _loading
-          ? Center(
-              child: CircularProgressIndicator(color: palette.accent),
-            )
+          ? Center(child: CircularProgressIndicator(color: palette.accent))
           : _error != null
-              ? SafeArea(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Could not open EPUB:\n$_error',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: palette.text),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('Back'),
-                          ),
-                        ],
+          ? SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Could not open EPUB:\n$_error',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: palette.text),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Back'),
+                      ),
+                    ],
                   ),
-                )
-              : currentChapter == null
-                  ? Center(
-                      child: Text(
-                        'Empty chapter',
-                        style: TextStyle(color: palette.secondaryText),
+                ),
+              ),
+            )
+          : currentChapter == null
+          ? Center(
+              child: Text(
+                'Empty chapter',
+                style: TextStyle(color: palette.secondaryText),
+              ),
+            )
+          : Stack(
+              children: [
+                // Main Full-Viewport Reading Surface
+                SafeArea(
+                  child: Column(
+                    children: [
+                      // Minimal Kobo Header (tap to toggle chrome)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _toggleChrome,
+                        child: Container(
+                          width: double.infinity,
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          alignment: Alignment.center,
+                          child: Text(
+                            currentChapter.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: palette.secondaryText.withValues(
+                                alpha: 0.8,
+                              ),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
                       ),
-                    )
-                  : Stack(
-                      children: [
-                        // Main Full-Viewport Reading Surface
-                        SafeArea(
-                          child: Column(
+
+                      // Dismissible First-Time Hint Banner
+                      if (!_settings.hintDismissed)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                          decoration: BoxDecoration(
+                            color: palette.chromeBg,
+                            border: Border.symmetric(
+                              horizontal: BorderSide(
+                                color: palette.divider,
+                                width: 0.6,
+                              ),
+                            ),
+                          ),
+                          child: Row(
                             children: [
-                              // Minimal Kobo Header (tap to toggle chrome)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _toggleChrome,
-                                child: Container(
-                                  width: double.infinity,
-                                  height: 30,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    currentChapter.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: palette.secondaryText
-                                          .withValues(alpha: 0.8),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.2,
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              // Dismissible First-Time Hint Banner
-                              if (!_settings.hintDismissed)
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    4,
-                                    8,
-                                    4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: palette.chromeBg,
-                                    border: Border.symmetric(
-                                      horizontal: BorderSide(
-                                        color: palette.divider,
-                                        width: 0.6,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Tap any word for definition • Long-press to save • Tap margins for menu',
-                                          style: TextStyle(
-                                            color: palette.secondaryText,
-                                            fontSize: 11,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        iconSize: 16,
-                                        tooltip: 'Dismiss hint',
-                                        icon: Icon(
-                                          Icons.close_rounded,
-                                          color: palette.secondaryText,
-                                        ),
-                                        onPressed: _dismissHint,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                              // Reading Body (Scroll or Paginated)
                               Expanded(
-                                child: Container(
-                                  key: _viewportKey,
-                                  child: _settings.readingMode ==
-                                          EpubReadingMode.scroll
-                                      ? _buildScrollReader(
-                                          currentChapter,
-                                          palette,
-                                        )
-                                      : _buildPaginatedReader(
-                                          currentChapter,
-                                          palette,
-                                        ),
-                                ),
-                              ),
-
-                              // Minimal Kobo Footer (tap to toggle chrome)
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _toggleChrome,
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  height: 30,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 20,
-                                          vertical: 4,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              _settings.readingMode ==
-                                                          EpubReadingMode
-                                                              .paginated &&
-                                                      _cachedPages.isNotEmpty
-                                                  ? 'Page ${_currentPageIndex + 1} of ${_cachedPages.length}'
-                                                  : 'Ch. ${_chapterIndex + 1} of $totalChapters',
-                                              style: TextStyle(
-                                                color: palette.secondaryText
-                                                    .withValues(alpha: 0.85),
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            Text(
-                                              '$bookPercent%',
-                                              style: TextStyle(
-                                                color: palette.secondaryText
-                                                    .withValues(alpha: 0.85),
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      LinearProgressIndicator(
-                                        value: totalChapters > 0
-                                            ? ((_chapterIndex +
-                                                        _chapterProgress
-                                                            .clamp(0.0, 1.0)) /
-                                                    totalChapters)
-                                                .clamp(0.0, 1.0)
-                                            : 0.0,
-                                        minHeight: 2,
-                                        backgroundColor: palette.divider
-                                            .withValues(alpha: 0.5),
-                                        valueColor: AlwaysStoppedAnimation(
-                                          palette.accent.withValues(alpha: 0.85),
-                                        ),
-                                      ),
-                                    ],
+                                child: Text(
+                                  'Tap any word for definition • Long-press to save • Tap margins for menu',
+                                  style: TextStyle(
+                                    color: palette.secondaryText,
+                                    fontSize: 11,
                                   ),
                                 ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                iconSize: 16,
+                                tooltip: 'Dismiss hint',
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  color: palette.secondaryText,
+                                ),
+                                onPressed: _dismissHint,
                               ),
                             ],
                           ),
                         ),
 
-                        // Overlay Top Chrome Bar
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          child: IgnorePointer(
-                            ignoring: !_chromeVisible,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 180),
-                              opacity: _chromeVisible ? 1.0 : 0.0,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: palette.chromeBg,
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: palette.divider,
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                ),
-                                child: SafeArea(
-                                  bottom: false,
-                                  child: SizedBox(
-                                    height: 54,
-                                    child: Row(
-                                      children: [
-                                        IconButton(
-                                          tooltip: 'Back',
-                                          icon: Icon(
-                                            Icons.arrow_back_rounded,
-                                            color: palette.text,
-                                          ),
-                                          onPressed: () =>
-                                              Navigator.of(context).pop(),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Chapters',
-                                          icon: Icon(
-                                            Icons.format_list_bulleted_rounded,
-                                            color: palette.text,
-                                          ),
-                                          onPressed: () => _scaffoldKey
-                                              .currentState
-                                              ?.openDrawer(),
-                                        ),
-                                        Expanded(
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                _bookSnapshot.title,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: palette.text,
-                                                  fontSize: 14.5,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                              Text(
-                                                '${currentChapter.title} (${_chapterIndex + 1}/$totalChapters)',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: palette.secondaryText,
-                                                  fontSize: 11.5,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding:
-                                              const EdgeInsets.only(right: 6),
-                                          child: TextButton(
-                                            onPressed: () =>
-                                                _openSettingsSheet(palette),
-                                            child: Text(
-                                              'Aa',
-                                              style: TextStyle(
-                                                color: palette.accent,
-                                                fontFamily: _settings
-                                                    .fontFamily.fontFamily,
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                      // Reading Body (Scroll or Paginated)
+                      Expanded(
+                        child: Container(
+                          key: _viewportKey,
+                          child: _settings.readingMode == EpubReadingMode.scroll
+                              ? _buildScrollReader(currentChapter, palette)
+                              : _buildPaginatedReader(currentChapter, palette),
                         ),
+                      ),
 
-                        // Overlay Bottom Navigation / Scrubber Bar
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: IgnorePointer(
-                            ignoring: !_chromeVisible,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 180),
-                              opacity: _chromeVisible ? 1.0 : 0.0,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: palette.chromeBg,
-                                  border: Border(
-                                    top: BorderSide(
-                                      color: palette.divider,
-                                      width: 0.8,
-                                    ),
-                                  ),
+                      // Minimal Kobo Footer (tap to toggle chrome)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _toggleChrome,
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 30,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 4,
                                 ),
-                                child: SafeArea(
-                                  top: false,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (_settings.readingMode ==
-                                                EpubReadingMode.paginated &&
-                                            _cachedPages.length > 1)
-                                          SliderTheme(
-                                            data: SliderTheme.of(context)
-                                                .copyWith(
-                                              activeTrackColor: palette.accent,
-                                              inactiveTrackColor:
-                                                  palette.divider,
-                                              thumbColor: palette.accent,
-                                              trackHeight: 3,
-                                            ),
-                                            child: Slider(
-                                              min: 0,
-                                              max: (_cachedPages.length - 1)
-                                                  .toDouble(),
-                                              value: _currentPageIndex
-                                                  .clamp(
-                                                    0,
-                                                    _cachedPages.length - 1,
-                                                  )
-                                                  .toDouble(),
-                                              onChanged: (v) {
-                                                final idx = v.round();
-                                                _pageController?.jumpToPage(idx);
-                                              },
-                                            ),
-                                          ),
-                                        Row(
-                                          children: [
-                                            TextButton.icon(
-                                              onPressed: _chapterIndex > 0
-                                                  ? () => _goToChapter(
-                                                        _chapterIndex - 1,
-                                                      )
-                                                  : null,
-                                              icon: Icon(
-                                                Icons.chevron_left_rounded,
-                                                color: _chapterIndex > 0
-                                                    ? palette.accent
-                                                    : palette.secondaryText
-                                                        .withValues(alpha: 0.4),
-                                              ),
-                                              label: Text(
-                                                'Prev',
-                                                style: TextStyle(
-                                                  color: _chapterIndex > 0
-                                                      ? palette.accent
-                                                      : palette.secondaryText
-                                                          .withValues(
-                                                              alpha: 0.4),
-                                                ),
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                _settings.readingMode ==
-                                                            EpubReadingMode
-                                                                .paginated &&
-                                                        _cachedPages.isNotEmpty
-                                                    ? 'Ch. ${_chapterIndex + 1}/$totalChapters • p.${_currentPageIndex + 1}/${_cachedPages.length}'
-                                                    : 'Chapter ${_chapterIndex + 1} of $totalChapters • $bookPercent%',
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  color: palette.secondaryText,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ),
-                                            TextButton.icon(
-                                              onPressed: _chapterIndex <
-                                                      totalChapters - 1
-                                                  ? () => _goToChapter(
-                                                        _chapterIndex + 1,
-                                                      )
-                                                  : null,
-                                              icon: Icon(
-                                                Icons.chevron_right_rounded,
-                                                color: _chapterIndex <
-                                                        totalChapters - 1
-                                                    ? palette.accent
-                                                    : palette.secondaryText
-                                                        .withValues(alpha: 0.4),
-                                              ),
-                                              label: Text(
-                                                'Next',
-                                                style: TextStyle(
-                                                  color: _chapterIndex <
-                                                          totalChapters - 1
-                                                      ? palette.accent
-                                                      : palette.secondaryText
-                                                          .withValues(
-                                                              alpha: 0.4),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      _settings.readingMode ==
+                                                  EpubReadingMode.paginated &&
+                                              _cachedPages.isNotEmpty
+                                          ? 'Page ${_currentPageIndex + 1} of ${_cachedPages.length}'
+                                          : 'Ch. ${_chapterIndex + 1} of $totalChapters',
+                                      style: TextStyle(
+                                        color: palette.secondaryText.withValues(
+                                          alpha: 0.85,
                                         ),
-                                      ],
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
+                                    const Spacer(),
+                                    Text(
+                                      '$bookPercent%',
+                                      style: TextStyle(
+                                        color: palette.secondaryText.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
+                              LinearProgressIndicator(
+                                value: totalChapters > 0
+                                    ? ((_chapterIndex +
+                                                  _chapterProgress.clamp(
+                                                    0.0,
+                                                    1.0,
+                                                  )) /
+                                              totalChapters)
+                                          .clamp(0.0, 1.0)
+                                    : 0.0,
+                                minHeight: 2,
+                                backgroundColor: palette.divider.withValues(
+                                  alpha: 0.5,
+                                ),
+                                valueColor: AlwaysStoppedAnimation(
+                                  palette.accent.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Overlay Top Chrome Bar
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: !_chromeVisible,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      opacity: _chromeVisible ? 1.0 : 0.0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: palette.chromeBg,
+                          border: Border(
+                            bottom: BorderSide(
+                              color: palette.divider,
+                              width: 0.8,
                             ),
                           ),
                         ),
-                      ],
+                        child: SafeArea(
+                          bottom: false,
+                          child: SizedBox(
+                            height: 54,
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Back',
+                                  icon: Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: palette.text,
+                                  ),
+                                  onPressed: () => Navigator.of(context).pop(),
+                                ),
+                                IconButton(
+                                  tooltip: 'Chapters',
+                                  icon: Icon(
+                                    Icons.format_list_bulleted_rounded,
+                                    color: palette.text,
+                                  ),
+                                  onPressed: () =>
+                                      _scaffoldKey.currentState?.openDrawer(),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _bookSnapshot.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: palette.text,
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${currentChapter.title} (${_chapterIndex + 1}/$totalChapters)',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: palette.secondaryText,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: TextButton(
+                                    onPressed: () =>
+                                        _openSettingsSheet(palette),
+                                    child: Text(
+                                      'Aa',
+                                      style: TextStyle(
+                                        color: palette.accent,
+                                        fontFamily:
+                                            _settings.fontFamily.fontFamily,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
+                  ),
+                ),
+
+                // Overlay Bottom Navigation / Scrubber Bar
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: !_chromeVisible,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 180),
+                      opacity: _chromeVisible ? 1.0 : 0.0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: palette.chromeBg,
+                          border: Border(
+                            top: BorderSide(color: palette.divider, width: 0.8),
+                          ),
+                        ),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_settings.readingMode ==
+                                        EpubReadingMode.paginated &&
+                                    _cachedPages.length > 1)
+                                  SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      activeTrackColor: palette.accent,
+                                      inactiveTrackColor: palette.divider,
+                                      thumbColor: palette.accent,
+                                      trackHeight: 3,
+                                    ),
+                                    child: Slider(
+                                      min: 0,
+                                      max: (_cachedPages.length - 1).toDouble(),
+                                      value: _currentPageIndex
+                                          .clamp(0, _cachedPages.length - 1)
+                                          .toDouble(),
+                                      onChanged: (v) {
+                                        final idx = v.round();
+                                        _pageController?.jumpToPage(idx);
+                                      },
+                                    ),
+                                  ),
+                                Row(
+                                  children: [
+                                    TextButton.icon(
+                                      onPressed: _chapterIndex > 0
+                                          ? () =>
+                                                _goToChapter(_chapterIndex - 1)
+                                          : null,
+                                      icon: Icon(
+                                        Icons.chevron_left_rounded,
+                                        color: _chapterIndex > 0
+                                            ? palette.accent
+                                            : palette.secondaryText.withValues(
+                                                alpha: 0.4,
+                                              ),
+                                      ),
+                                      label: Text(
+                                        'Prev',
+                                        style: TextStyle(
+                                          color: _chapterIndex > 0
+                                              ? palette.accent
+                                              : palette.secondaryText
+                                                    .withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        _settings.readingMode ==
+                                                    EpubReadingMode.paginated &&
+                                                _cachedPages.isNotEmpty
+                                            ? 'Ch. ${_chapterIndex + 1}/$totalChapters • p.${_currentPageIndex + 1}/${_cachedPages.length}'
+                                            : 'Chapter ${_chapterIndex + 1} of $totalChapters • $bookPercent%',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: palette.secondaryText,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed:
+                                          _chapterIndex < totalChapters - 1
+                                          ? () =>
+                                                _goToChapter(_chapterIndex + 1)
+                                          : null,
+                                      icon: Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: _chapterIndex < totalChapters - 1
+                                            ? palette.accent
+                                            : palette.secondaryText.withValues(
+                                                alpha: 0.4,
+                                              ),
+                                      ),
+                                      label: Text(
+                                        'Next',
+                                        style: TextStyle(
+                                          color:
+                                              _chapterIndex < totalChapters - 1
+                                              ? palette.accent
+                                              : palette.secondaryText
+                                                    .withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

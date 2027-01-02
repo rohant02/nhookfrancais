@@ -34,7 +34,8 @@ class Mp3Chunk {
     required this.isTempFile,
   });
 
-  String get sizeMbLabel => '${(byteSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+  String get sizeMbLabel =>
+      '${(byteSize / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 class Mp3ChunkPlan {
@@ -63,10 +64,7 @@ class MpegFrameHeader {
   final int frameSize;
   final double durationMs;
 
-  const MpegFrameHeader({
-    required this.frameSize,
-    required this.durationMs,
-  });
+  const MpegFrameHeader({required this.frameSize, required this.durationMs});
 }
 
 /// Pure-Dart MP3 frame-boundary splitter.
@@ -76,11 +74,96 @@ class MpegFrameHeader {
 /// Whisper timestamps from chunk 2..N can be merged with zero drift.
 class Mp3Chunker {
   // Bitrate tables in kbps
-  static const _v1L1 = [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0];
-  static const _v1L2 = [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 0];
-  static const _v1L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
-  static const _v2L1 = [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256, 0];
-  static const _v2L23 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+  static const _v1L1 = [
+    0,
+    32,
+    64,
+    96,
+    128,
+    160,
+    192,
+    224,
+    256,
+    288,
+    320,
+    352,
+    384,
+    416,
+    448,
+    0,
+  ];
+  static const _v1L2 = [
+    0,
+    32,
+    48,
+    56,
+    64,
+    80,
+    96,
+    112,
+    128,
+    160,
+    192,
+    224,
+    256,
+    320,
+    384,
+    0,
+  ];
+  static const _v1L3 = [
+    0,
+    32,
+    40,
+    48,
+    56,
+    64,
+    80,
+    96,
+    112,
+    128,
+    160,
+    192,
+    224,
+    256,
+    320,
+    0,
+  ];
+  static const _v2L1 = [
+    0,
+    32,
+    48,
+    56,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    176,
+    192,
+    224,
+    256,
+    0,
+  ];
+  static const _v2L23 = [
+    0,
+    8,
+    16,
+    24,
+    32,
+    40,
+    48,
+    56,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160,
+    0,
+  ];
 
   static const _sampleRatesMpeg1 = [44100, 48000, 32000];
   static const _sampleRatesMpeg2 = [22050, 24000, 16000];
@@ -123,7 +206,10 @@ class Mp3Chunker {
     }
 
     final bytes = await file.readAsBytes();
-    final slices = computeFrameAlignedSlices(bytes, maxChunkBytes: maxChunkBytes);
+    final slices = computeFrameAlignedSlices(
+      bytes,
+      maxChunkBytes: maxChunkBytes,
+    );
     if (slices.isEmpty) {
       throw Mp3ChunkException(
         'Audio file is ${(fileBytes / (1024 * 1024)).toStringAsFixed(1)} MB '
@@ -368,7 +454,8 @@ class Mp3Chunker {
     } else {
       // Layer III (MP3)
       samplesPerFrame = isMpeg1 ? 1152 : 576;
-      frameSize = ((samplesPerFrame * bitrateBps) ~/ (8 * sampleRate)) + padding;
+      frameSize =
+          ((samplesPerFrame * bitrateBps) ~/ (8 * sampleRate)) + padding;
     }
 
     if (frameSize < 16) return null;

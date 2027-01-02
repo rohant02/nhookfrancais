@@ -62,9 +62,8 @@ List<Episode> parseEpisodesXml(
   final document = XmlDocument.parse(xmlContent);
   final channel = document.findAllElements('channel').firstOrNull;
 
-  final channelArt = _findElementByLocalName(channel, 'image')
-          ?.getAttribute('href')
-          ?.trim() ??
+  final channelArt =
+      _findElementByLocalName(channel, 'image')?.getAttribute('href')?.trim() ??
       channel
           ?.findElements('image')
           .firstOrNull
@@ -109,8 +108,10 @@ List<Episode> parseEpisodesXml(
           ? 'lf_$cleanGuid'
           : 'lf_ep_${stableHashHex(audioUrl)}';
     } else if (source == PodcastSource.innerFrench) {
-      final numberMatch = RegExp(r'^E(\d+)\b[\s:\-–]*', caseSensitive: false)
-          .firstMatch(rawTitle);
+      final numberMatch = RegExp(
+        r'^E(\d+)\b[\s:\-–]*',
+        caseSensitive: false,
+      ).firstMatch(rawTitle);
       epNumber = numberMatch != null
           ? int.tryParse(numberMatch.group(1)!) ?? (i + 1)
           : (i + 1);
@@ -146,11 +147,13 @@ List<Episode> parseEpisodesXml(
 
     final transcriptUrl = _extractTranscriptUrl(rawDesc, source: source);
 
-    final itemArt = _findElementByLocalName(item, 'image')
-        ?.getAttribute('href')
-        ?.trim();
-    final artworkUrl =
-        (itemArt != null && itemArt.isNotEmpty) ? itemArt : channelArt;
+    final itemArt = _findElementByLocalName(
+      item,
+      'image',
+    )?.getAttribute('href')?.trim();
+    final artworkUrl = (itemArt != null && itemArt.isNotEmpty)
+        ? itemArt
+        : channelArt;
 
     final rawDuration =
         _findElementByLocalName(item, 'duration')?.innerText.trim() ?? '';

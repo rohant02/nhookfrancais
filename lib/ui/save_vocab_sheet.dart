@@ -106,8 +106,10 @@ class _SaveVocabSheetState extends State<SaveVocabSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final media = MediaQuery.of(context);
-    final bottomSpace =
-        math.max(media.viewInsets.bottom, media.viewPadding.bottom);
+    final bottomSpace = math.max(
+      media.viewInsets.bottom,
+      media.viewPadding.bottom,
+    );
     final isEditing = widget.existing != null;
 
     return Container(

@@ -48,22 +48,22 @@ enum UpdateStatus {
 class UpdateService extends ChangeNotifier {
   static const String latestReleaseApi =
       'https://api.github.com/repos/rohant02/innerfrench-player/releases/latest';
-  static const MethodChannel _channel =
-      MethodChannel('com.example.innerfrench_player/updater');
+  static const MethodChannel _channel = MethodChannel(
+    'com.example.innerfrench_player/updater',
+  );
 
   final Dio _dio;
 
   UpdateService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(minutes: 3),
-                headers: const {
-                  'Accept': 'application/vnd.github+json',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(minutes: 3),
+              headers: const {'Accept': 'application/vnd.github+json'},
+            ),
+          );
 
   String _currentVersion = '1.0.0';
   int _currentBuildNumber = 1;
@@ -90,8 +90,9 @@ class UpdateService extends ChangeNotifier {
 
   Future<void> init() async {
     try {
-      final info =
-          await _channel.invokeMapMethod<String, dynamic>('getAppVersion');
+      final info = await _channel.invokeMapMethod<String, dynamic>(
+        'getAppVersion',
+      );
       if (info != null) {
         final name = (info['versionName'] as String? ?? '').trim();
         final code = info['versionCode'];
@@ -115,10 +116,7 @@ class UpdateService extends ChangeNotifier {
       if (plusIdx != -1) clean = clean.substring(0, plusIdx);
       final dashIdx = clean.indexOf('-');
       if (dashIdx != -1) clean = clean.substring(0, dashIdx);
-      return clean
-          .split('.')
-          .map((p) => int.tryParse(p.trim()) ?? 0)
-          .toList();
+      return clean.split('.').map((p) => int.tryParse(p.trim()) ?? 0).toList();
     }
 
     final pa = parseParts(a);
@@ -161,8 +159,8 @@ class UpdateService extends ChangeNotifier {
     }
     if (apkAsset == null) return null;
 
-    final downloadUrl =
-        (apkAsset['browser_download_url'] as String? ?? '').trim();
+    final downloadUrl = (apkAsset['browser_download_url'] as String? ?? '')
+        .trim();
     if (downloadUrl.isEmpty) return null;
 
     return AppReleaseInfo(
@@ -217,7 +215,8 @@ class UpdateService extends ChangeNotifier {
         if (e.response?.statusCode == 404) {
           _statusMessage = 'No GitHub Releases published yet.';
         } else {
-          _statusMessage = 'Could not check for updates: ${e.message ?? e.type.name}';
+          _statusMessage =
+              'Could not check for updates: ${e.message ?? e.type.name}';
         }
         notifyListeners();
       }
@@ -235,7 +234,8 @@ class UpdateService extends ChangeNotifier {
     if (release == null) return;
 
     // If already downloaded, just trigger install again
-    if (_downloadedApkPath != null && await File(_downloadedApkPath!).exists()) {
+    if (_downloadedApkPath != null &&
+        await File(_downloadedApkPath!).exists()) {
       await _triggerInstall(_downloadedApkPath!);
       return;
     }
@@ -247,8 +247,9 @@ class UpdateService extends ChangeNotifier {
 
     try {
       final tempDir = await getTemporaryDirectory();
-      final updatesDir =
-          Directory('${tempDir.path}${Platform.pathSeparator}updates');
+      final updatesDir = Directory(
+        '${tempDir.path}${Platform.pathSeparator}updates',
+      );
       if (!await updatesDir.exists()) {
         await updatesDir.create(recursive: true);
       }
@@ -291,14 +292,12 @@ class UpdateService extends ChangeNotifier {
 
   Future<void> _triggerInstall(String apkPath) async {
     try {
-      final result = await _channel.invokeMethod<String>(
-        'installApk',
-        {'path': apkPath},
-      );
+      final result = await _channel.invokeMethod<String>('installApk', {
+        'path': apkPath,
+      });
       if (result == 'needs_permission') {
         _status = UpdateStatus.needsPermission;
-        _statusMessage =
-            'Allow "Install unknown apps" in Android Settings, then tap Install Update again.';
+        _statusMessage = 'Allow "Install unknown apps" in Android Settings, then tap Install Update again.';
       } else {
         _status = UpdateStatus.readyToInstall;
         _statusMessage = 'Installer opened. Tap Install to finish updating.';

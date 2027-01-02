@@ -4,12 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
-enum EpubBlockType {
-  heading,
-  paragraph,
-  blockquote,
-  listItem,
-}
+enum EpubBlockType { heading, paragraph, blockquote, listItem }
 
 class EpubInlineSpan {
   final String text;
@@ -33,9 +28,10 @@ class EpubBlock {
     bool isHeading = false,
     EpubBlockType? type,
     List<EpubInlineSpan>? spans,
-  })  : type = type ??
-            (isHeading ? EpubBlockType.heading : EpubBlockType.paragraph),
-        spans = spans ?? const [];
+  }) : type =
+           type ??
+           (isHeading ? EpubBlockType.heading : EpubBlockType.paragraph),
+       spans = spans ?? const [];
 
   bool get isHeading => type == EpubBlockType.heading;
 
@@ -47,10 +43,7 @@ class EpubChapter {
   final String title;
   final List<EpubBlock> blocks;
 
-  const EpubChapter({
-    required this.title,
-    required this.blocks,
-  });
+  const EpubChapter({required this.title, required this.blocks});
 }
 
 class ParsedEpub {
@@ -85,7 +78,9 @@ class EpubParser {
 
     final opfPath = _findOpfPath(files);
     if (opfPath == null || !files.containsKey(opfPath)) {
-      throw const FormatException('Invalid EPUB: missing OPF package document.');
+      throw const FormatException(
+        'Invalid EPUB: missing OPF package document.',
+      );
     }
 
     final opfDir = _dirname(opfPath);
@@ -127,9 +122,11 @@ class EpubParser {
       }
     }
     coverHref ??= manifestHref.entries
-        .where((e) =>
-            (manifestType[e.key] ?? '').startsWith('image/') &&
-            e.value.toLowerCase().contains('cover'))
+        .where(
+          (e) =>
+              (manifestType[e.key] ?? '').startsWith('image/') &&
+              e.value.toLowerCase().contains('cover'),
+        )
         .map((e) => e.value)
         .firstOrNull;
     if (coverHref != null && files.containsKey(coverHref)) {
@@ -142,9 +139,9 @@ class EpubParser {
 
     // Walk spine items
     final chapters = <EpubChapter>[];
-    final spineItems = opfDoc.descendants
-        .whereType<XmlElement>()
-        .where((e) => e.name.local == 'itemref');
+    final spineItems = opfDoc.descendants.whereType<XmlElement>().where(
+      (e) => e.name.local == 'itemref',
+    );
 
     var chapterCounter = 0;
     for (final ref in spineItems) {
@@ -193,8 +190,10 @@ class EpubParser {
     }
     body = body
         .replaceAll(
-          RegExp(r'<(script|style|head)[^>]*>[\s\S]*?</\1>',
-              caseSensitive: false),
+          RegExp(
+            r'<(script|style|head)[^>]*>[\s\S]*?</\1>',
+            caseSensitive: false,
+          ),
           '',
         )
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
@@ -231,10 +230,10 @@ class EpubParser {
       final type = tag.startsWith('h')
           ? EpubBlockType.heading
           : tag == 'blockquote'
-              ? EpubBlockType.blockquote
-              : tag == 'li'
-                  ? EpubBlockType.listItem
-                  : EpubBlockType.paragraph;
+          ? EpubBlockType.blockquote
+          : tag == 'li'
+          ? EpubBlockType.listItem
+          : EpubBlockType.paragraph;
       final block = _parseInlineBlock(rawInner, type);
       if (block != null) blocks.add(block);
     }
@@ -309,8 +308,7 @@ class EpubParser {
       }
       final tagText = m.group(0)!.trim().toLowerCase();
       final isClosing = tagText.startsWith('</');
-      final nameMatch =
-          RegExp(r'^</?\s*([a-z0-9]+)').firstMatch(tagText);
+      final nameMatch = RegExp(r'^</?\s*([a-z0-9]+)').firstMatch(tagText);
       final name = nameMatch?.group(1) ?? '';
 
       if (name == 'i' || name == 'em') {
@@ -338,11 +336,7 @@ class EpubParser {
     final fullText = formattedSpans.map((s) => s.text).join();
     if (fullText.trim().isEmpty) return null;
 
-    return EpubBlock(
-      text: fullText,
-      type: type,
-      spans: formattedSpans,
-    );
+    return EpubBlock(text: fullText, type: type, spans: formattedSpans);
   }
 
   static List<EpubInlineSpan> _trimBlockSpans(List<EpubInlineSpan> spans) {
@@ -409,11 +403,7 @@ class EpubParser {
       offset += s.text.length;
       if (slice.isNotEmpty) {
         result.add(
-          EpubInlineSpan(
-            text: slice,
-            isItalic: s.isItalic,
-            isBold: s.isBold,
-          ),
+          EpubInlineSpan(text: slice, isItalic: s.isItalic, isBold: s.isBold),
         );
       }
     }
@@ -485,7 +475,11 @@ class EpubParser {
   ) {
     final titles = <String, String>{};
     final ncxPath = manifestType.entries
-        .where((e) => e.value.contains('dtbncx') || (manifestHref[e.key] ?? '').endsWith('.ncx'))
+        .where(
+          (e) =>
+              e.value.contains('dtbncx') ||
+              (manifestHref[e.key] ?? '').endsWith('.ncx'),
+        )
         .map((e) => manifestHref[e.key]!)
         .firstOrNull;
     if (ncxPath == null || !files.containsKey(ncxPath)) return titles;
@@ -506,7 +500,10 @@ class EpubParser {
             .where((e) => e.name.local == 'content')
             .firstOrNull
             ?.getAttribute('src');
-        if (label != null && label.isNotEmpty && src != null && src.isNotEmpty) {
+        if (label != null &&
+            label.isNotEmpty &&
+            src != null &&
+            src.isNotEmpty) {
           final cleanSrc = src.split('#').first;
           final resolved = _resolvePath(ncxDir, Uri.decodeFull(cleanSrc));
           titles.putIfAbsent(resolved, () => label);
@@ -517,7 +514,8 @@ class EpubParser {
   }
 
   static String? _findOpfPath(Map<String, ArchiveFile> files) {
-    final container = files['meta-inf/container.xml'] ??
+    final container =
+        files['meta-inf/container.xml'] ??
         files.entries
             .where((e) => e.key.toLowerCase() == 'meta-inf/container.xml')
             .map((e) => e.value)
@@ -532,7 +530,9 @@ class EpubParser {
         }
       } catch (_) {}
     }
-    return files.keys.where((k) => k.toLowerCase().endsWith('.opf')).firstOrNull;
+    return files.keys
+        .where((k) => k.toLowerCase().endsWith('.opf'))
+        .firstOrNull;
   }
 
   static XmlElement? _findFirstByLocal(XmlNode root, String local) {
@@ -557,10 +557,7 @@ class EpubParser {
   static String _resolvePath(String baseDir, String rel) {
     final cleanRel = _normalizeZipPath(rel);
     if (baseDir.isEmpty) return cleanRel;
-    final segments = <String>[
-      ...baseDir.split('/'),
-      ...cleanRel.split('/'),
-    ];
+    final segments = <String>[...baseDir.split('/'), ...cleanRel.split('/')];
     final normalized = <String>[];
     for (final seg in segments) {
       if (seg.isEmpty || seg == '.') continue;

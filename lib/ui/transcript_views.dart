@@ -72,8 +72,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
 
   Future<void> _handleImport() async {
     try {
-      final imported =
-          await widget.transcriptService.importFromFile(widget.episode.id);
+      final imported = await widget.transcriptService.importFromFile(
+        widget.episode.id,
+      );
       if (imported != null && mounted) {
         setState(() {
           _inlineNotice =
@@ -100,7 +101,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
       ),
     );
     if (saved == true && mounted) {
-      setState(() => _inlineNotice = 'Transcript synced! Tap any line to jump.');
+      setState(
+        () => _inlineNotice = 'Transcript synced! Tap any line to jump.',
+      );
     }
   }
 
@@ -162,8 +165,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
     return ListenableBuilder(
       listenable: widget.transcriptService,
       builder: (context, _) {
-        final transcript =
-            widget.transcriptService.getLoadedTranscript(widget.episode.id);
+        final transcript = widget.transcriptService.getLoadedTranscript(
+          widget.episode.id,
+        );
         final job = widget.transcriptService.jobStateOf(widget.episode.id);
         final isTranscribing = job?.isActive ?? false;
         final hasLiveTranscript = transcript != null && !transcript.isEmpty;
@@ -247,7 +251,10 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                       icon: const Icon(Icons.open_in_full_rounded, size: 14),
                       label: const Text(
                         'Expand',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                 ],
@@ -274,8 +281,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                       ? InnerFrenchColors.mint
                       : InnerFrenchColors.amber,
                   text: job.stageLabel,
-                  onDismiss: () => widget.transcriptService
-                      .dismissJobStatus(widget.episode.id),
+                  onDismiss: () => widget.transcriptService.dismissJobStatus(
+                    widget.episode.id,
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -355,7 +363,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: InnerFrenchColors.mint.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: InnerFrenchColors.mint.withValues(alpha: 0.3),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,11 +392,15 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                 ),
               ),
               TextButton(
-                onPressed: () =>
-                    widget.transcriptService.cancelTranscription(widget.episode.id),
+                onPressed: () => widget.transcriptService.cancelTranscription(
+                  widget.episode.id,
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: InnerFrenchColors.rose,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -433,7 +447,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: InnerFrenchColors.mint.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: InnerFrenchColors.mint.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,11 +478,15 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                 ),
               ),
               TextButton(
-                onPressed: () =>
-                    widget.transcriptService.cancelTranscription(widget.episode.id),
+                onPressed: () => widget.transcriptService.cancelTranscription(
+                  widget.episode.id,
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: InnerFrenchColors.amber,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -498,7 +518,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
       decoration: BoxDecoration(
         color: InnerFrenchColors.rose.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: InnerFrenchColors.rose.withValues(alpha: 0.6)),
+        border: Border.all(
+          color: InnerFrenchColors.rose.withValues(alpha: 0.6),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,8 +560,9 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                 ),
               ),
               InkWell(
-                onTap: () =>
-                    widget.transcriptService.dismissJobStatus(widget.episode.id),
+                onTap: () => widget.transcriptService.dismissJobStatus(
+                  widget.episode.id,
+                ),
                 child: Icon(
                   Icons.close_rounded,
                   size: 16,
@@ -558,7 +581,10 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                 style: FilledButton.styleFrom(
                   backgroundColor: InnerFrenchColors.cream,
                   foregroundColor: InnerFrenchColors.cobaltDeep,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -575,7 +601,10 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                   side: BorderSide(
                     color: InnerFrenchColors.mint.withValues(alpha: 0.6),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -589,8 +618,13 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                 onPressed: () =>
                     setState(() => _showErrorDetails = !_showErrorDetails),
                 style: TextButton.styleFrom(
-                  foregroundColor: InnerFrenchColors.cream.withValues(alpha: 0.85),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  foregroundColor: InnerFrenchColors.cream.withValues(
+                    alpha: 0.85,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -695,7 +729,10 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
               style: FilledButton.styleFrom(
                 backgroundColor: InnerFrenchColors.cream,
                 foregroundColor: InnerFrenchColors.cobaltDeep,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
               ),
               icon: const Icon(Icons.content_paste_rounded, size: 17),
               label: const Text(
@@ -707,8 +744,13 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
               onPressed: _handleImport,
               style: OutlinedButton.styleFrom(
                 foregroundColor: InnerFrenchColors.cream,
-                side: BorderSide(color: InnerFrenchColors.cream.withValues(alpha: 0.35)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                side: BorderSide(
+                  color: InnerFrenchColors.cream.withValues(alpha: 0.35),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
               ),
               icon: const Icon(Icons.upload_file_rounded, size: 17),
               label: const Text('Import SRT/JSON'),
@@ -717,8 +759,13 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
               onPressed: _handleAutoTranscribe,
               style: OutlinedButton.styleFrom(
                 foregroundColor: InnerFrenchColors.mint,
-                side: BorderSide(color: InnerFrenchColors.mint.withValues(alpha: 0.5)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                side: BorderSide(
+                  color: InnerFrenchColors.mint.withValues(alpha: 0.5),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
               ),
               icon: const Icon(Icons.auto_awesome_rounded, size: 17),
               label: const Text('Auto-Transcribe'),
@@ -744,7 +791,10 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
         final pos = posSnap.data ?? Duration.zero;
         final activeIdx = transcript.activeSegmentIndex(pos);
         final centerIdx = activeIdx < 0 ? 0 : activeIdx;
-        final startIdx = (centerIdx - 1).clamp(0, transcript.segments.length - 1);
+        final startIdx = (centerIdx - 1).clamp(
+          0,
+          transcript.segments.length - 1,
+        );
         final endIdx = (centerIdx + 2).clamp(0, transcript.segments.length - 1);
 
         return GestureDetector(
@@ -767,17 +817,18 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                           ? transcript.activeWordIndex(i, pos)
                           : -1,
                       fontSize: i == activeIdx ? 18.5 : 15.5,
-                      onLongPressWord: (widget.dictionaryService != null &&
+                      onLongPressWord:
+                          (widget.dictionaryService != null &&
                               widget.vocabService != null)
                           ? (word, sentence) => _showPodcastWordLookup(
-                                context: context,
-                                episode: widget.episode,
-                                segment: transcript.segments[i],
-                                word: word,
-                                sentence: sentence,
-                                dictionaryService: widget.dictionaryService!,
-                                vocabService: widget.vocabService!,
-                              )
+                              context: context,
+                              episode: widget.episode,
+                              segment: transcript.segments[i],
+                              word: word,
+                              sentence: sentence,
+                              dictionaryService: widget.dictionaryService!,
+                              vocabService: widget.vocabService!,
+                            )
                           : null,
                     ),
                   ),
@@ -843,8 +894,10 @@ class _SyncedSegmentText extends StatefulWidget {
 }
 
 class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
-  static final RegExp _wordRegex =
-      RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
+  static final RegExp _wordRegex = RegExp(
+    r"[\p{L}]+(?:['’\-][\p{L}]+)*",
+    unicode: true,
+  );
 
   final List<LongPressGestureRecognizer> _recognizers = [];
   InlineSpan? _cachedSpan;
@@ -886,10 +939,8 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
   LongPressGestureRecognizer? _makeRecognizer(String word) {
     if (widget.onLongPressWord == null) return null;
     final recognizer = LongPressGestureRecognizer()
-      ..onLongPress = () => widget.onLongPressWord?.call(
-            word,
-            widget.segment.text,
-          );
+      ..onLongPress = () =>
+          widget.onLongPressWord?.call(word, widget.segment.text);
     _recognizers.add(recognizer);
     return recognizer;
   }
@@ -940,10 +991,7 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
       }
       if (cursor < segment.text.length) {
         spans.add(
-          TextSpan(
-            text: segment.text.substring(cursor),
-            style: baseStyle,
-          ),
+          TextSpan(text: segment.text.substring(cursor), style: baseStyle),
         );
       }
       _cachedSpan = TextSpan(children: spans);
@@ -959,8 +1007,8 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
         color: isCurrentWord
             ? InnerFrenchColors.mint
             : isSpokenWord
-                ? InnerFrenchColors.cream
-                : InnerFrenchColors.cream.withValues(alpha: 0.72),
+            ? InnerFrenchColors.cream
+            : InnerFrenchColors.cream.withValues(alpha: 0.72),
         fontWeight: isCurrentWord ? FontWeight.w900 : FontWeight.w700,
         backgroundColor: isCurrentWord
             ? InnerFrenchColors.mint.withValues(alpha: 0.14)
@@ -980,10 +1028,7 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
     }
 
     _cachedSpan = TextSpan(
-      style: TextStyle(
-        fontSize: fontSize,
-        height: 1.45,
-      ),
+      style: TextStyle(fontSize: fontSize, height: 1.45),
       children: spans,
     );
   }
@@ -1067,13 +1112,15 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
 
   void _syncCursorFromPosition(Duration pos, {required bool scroll}) {
     if (!mounted) return;
-    final transcript =
-        widget.transcriptService.getLoadedTranscript(widget.episode.id);
+    final transcript = widget.transcriptService.getLoadedTranscript(
+      widget.episode.id,
+    );
     if (transcript == null || transcript.isEmpty) return;
 
     final nextIdx = transcript.activeSegmentIndex(pos);
-    final nextWord =
-        nextIdx >= 0 ? transcript.activeWordIndex(nextIdx, pos) : -1;
+    final nextWord = nextIdx >= 0
+        ? transcript.activeWordIndex(nextIdx, pos)
+        : -1;
 
     if (nextIdx == _activeIdx && nextWord == _activeWordIdx) {
       return;
@@ -1130,10 +1177,12 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
       child: ListenableBuilder(
         listenable: widget.transcriptService,
         builder: (context, _) {
-          final transcript =
-              widget.transcriptService.getLoadedTranscript(widget.episode.id);
-          final activeJob =
-              widget.transcriptService.jobStateOf(widget.episode.id);
+          final transcript = widget.transcriptService.getLoadedTranscript(
+            widget.episode.id,
+          );
+          final activeJob = widget.transcriptService.jobStateOf(
+            widget.episode.id,
+          );
 
           return Column(
             children: [
@@ -1171,8 +1220,9 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                             style: TextStyle(
                               color: _lookupMode
                                   ? InnerFrenchColors.mint
-                                  : InnerFrenchColors.cream
-                                      .withValues(alpha: 0.7),
+                                  : InnerFrenchColors.cream.withValues(
+                                      alpha: 0.7,
+                                    ),
                               fontSize: 12,
                               fontWeight: _lookupMode
                                   ? FontWeight.w700
@@ -1199,13 +1249,13 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                       ),
                     IconButton(
                       tooltip: 'Adjust text size',
-                      icon: const Icon(Icons.text_fields_rounded,
-                          color: InnerFrenchColors.cream),
+                      icon: const Icon(
+                        Icons.text_fields_rounded,
+                        color: InnerFrenchColors.cream,
+                      ),
                       onPressed: () {
                         setState(() {
-                          _fontSize = _fontSize >= 25
-                              ? 18
-                              : (_fontSize + 3.5);
+                          _fontSize = _fontSize >= 25 ? 18 : (_fontSize + 3.5);
                         });
                       },
                     ),
@@ -1222,8 +1272,10 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                       },
                     ),
                     PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert_rounded,
-                          color: InnerFrenchColors.cream),
+                      icon: const Icon(
+                        Icons.more_vert_rounded,
+                        color: InnerFrenchColors.cream,
+                      ),
                       onSelected: (action) async {
                         if (action == 'paste') {
                           await showModalBottomSheet<bool>(
@@ -1238,11 +1290,13 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                             ),
                           );
                         } else if (action == 'import') {
-                          await widget.transcriptService
-                              .importFromFile(widget.episode.id);
+                          await widget.transcriptService.importFromFile(
+                            widget.episode.id,
+                          );
                         } else if (action == 'delete') {
-                          await widget.transcriptService
-                              .deleteTranscript(widget.episode.id);
+                          await widget.transcriptService.deleteTranscript(
+                            widget.episode.id,
+                          );
                           if (context.mounted) Navigator.pop(context);
                         }
                       },
@@ -1262,8 +1316,10 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                       ],
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded,
-                          color: InnerFrenchColors.cream),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: InnerFrenchColors.cream,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -1271,8 +1327,14 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
               ),
               if (_showTimingBar && transcript != null)
                 Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.28),
                     borderRadius: BorderRadius.circular(14),
@@ -1292,33 +1354,43 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                         children: [
                           _OffsetChip(
                             label: '-5s',
-                            onTap: () => widget.transcriptService
-                                .nudgeOffset(widget.episode.id, -5000),
+                            onTap: () => widget.transcriptService.nudgeOffset(
+                              widget.episode.id,
+                              -5000,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           _OffsetChip(
                             label: '-1s',
-                            onTap: () => widget.transcriptService
-                                .nudgeOffset(widget.episode.id, -1000),
+                            onTap: () => widget.transcriptService.nudgeOffset(
+                              widget.episode.id,
+                              -1000,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           _OffsetChip(
                             label: '+1s',
-                            onTap: () => widget.transcriptService
-                                .nudgeOffset(widget.episode.id, 1000),
+                            onTap: () => widget.transcriptService.nudgeOffset(
+                              widget.episode.id,
+                              1000,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           _OffsetChip(
                             label: '+5s',
-                            onTap: () => widget.transcriptService
-                                .nudgeOffset(widget.episode.id, 5000),
+                            onTap: () => widget.transcriptService.nudgeOffset(
+                              widget.episode.id,
+                              5000,
+                            ),
                           ),
                           if (transcript.offsetMs != 0) ...[
                             const SizedBox(width: 6),
                             _OffsetChip(
                               label: 'Reset',
-                              onTap: () => widget.transcriptService
-                                  .setOffset(widget.episode.id, 0),
+                              onTap: () => widget.transcriptService.setOffset(
+                                widget.episode.id,
+                                0,
+                              ),
                             ),
                           ],
                         ],
@@ -1402,14 +1474,20 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                             },
                             child: SingleChildScrollView(
                               controller: _scrollController,
-                              padding:
-                                  const EdgeInsets.fromLTRB(22, 18, 22, 120),
+                              padding: const EdgeInsets.fromLTRB(
+                                22,
+                                18,
+                                22,
+                                120,
+                              ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  for (var i = 0;
-                                      i < transcript.segments.length;
-                                      i++)
+                                  for (
+                                    var i = 0;
+                                    i < transcript.segments.length;
+                                    i++
+                                  )
                                     RepaintBoundary(
                                       key: _keyFor(i),
                                       child: ValueListenableBuilder<int>(
@@ -1440,7 +1518,8 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                       widget.audioHandler.seek(
                                                         transcript
                                                             .seekPositionForSegment(
-                                                                seg),
+                                                              seg,
+                                                            ),
                                                       );
                                                     },
                                               onLongPress: () async {
@@ -1449,18 +1528,19 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                     .currentPosition;
                                                 final newOffsetMs =
                                                     currentPos.inMilliseconds -
-                                                        seg.startMs;
+                                                    seg.startMs;
                                                 await widget.transcriptService
                                                     .setOffset(
-                                                  widget.episode.id,
-                                                  newOffsetMs,
-                                                );
+                                                      widget.episode.id,
+                                                      newOffsetMs,
+                                                    );
                                                 if (context.mounted) {
                                                   setState(() {
                                                     _autoScrollEnabled = true;
                                                   });
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
                                                     SnackBar(
                                                       content: Text(
                                                         'Synced to this line (offset: ${(newOffsetMs / 1000).toStringAsFixed(1)}s)',
@@ -1472,9 +1552,9 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                               child: Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                  horizontal: 10,
-                                                  vertical: 8,
-                                                ),
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
                                                 decoration: BoxDecoration(
                                                   color: isActive
                                                       ? Colors.white.withValues(
@@ -1489,7 +1569,8 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                       CrossAxisAlignment.start,
                                                   children: [
                                                     Expanded(
-                                                      child: _lookupMode &&
+                                                      child:
+                                                          _lookupMode &&
                                                               widget.dictionaryService !=
                                                                   null &&
                                                               widget.vocabService !=
@@ -1499,24 +1580,25 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                               style: TextStyle(
                                                                 color: isActive
                                                                     ? InnerFrenchColors
-                                                                        .mint
+                                                                          .mint
                                                                     : InnerFrenchColors
-                                                                        .cream
-                                                                        .withValues(
-                                                                        alpha:
-                                                                            0.92,
-                                                                      ),
-                                                                fontSize: isActive
+                                                                          .cream
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                0.92,
+                                                                          ),
+                                                                fontSize:
+                                                                    isActive
                                                                     ? _fontSize +
-                                                                        1.5
+                                                                          1.5
                                                                     : _fontSize -
-                                                                        1.5,
+                                                                          1.5,
                                                                 fontWeight:
                                                                     isActive
-                                                                        ? FontWeight
-                                                                            .w800
-                                                                        : FontWeight
-                                                                            .w600,
+                                                                    ? FontWeight
+                                                                          .w800
+                                                                    : FontWeight
+                                                                          .w600,
                                                                 height: 1.4,
                                                                 decoration:
                                                                     TextDecoration
@@ -1528,26 +1610,31 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                                     InnerFrenchColors
                                                                         .mint
                                                                         .withValues(
-                                                                  alpha: 0.45,
-                                                                ),
+                                                                          alpha:
+                                                                              0.45,
+                                                                        ),
                                                               ),
-                                                              onTapWord: (word,
-                                                                      sentence) =>
-                                                                  _showPodcastWordLookup(
-                                                                context:
-                                                                    context,
-                                                                episode: widget
-                                                                    .episode,
-                                                                segment: seg,
-                                                                word: word,
-                                                                sentence:
+                                                              onTapWord:
+                                                                  (
+                                                                    word,
                                                                     sentence,
-                                                                dictionaryService:
-                                                                    widget
-                                                                        .dictionaryService!,
-                                                                vocabService: widget
-                                                                    .vocabService!,
-                                                              ),
+                                                                  ) => _showPodcastWordLookup(
+                                                                    context:
+                                                                        context,
+                                                                    episode: widget
+                                                                        .episode,
+                                                                    segment:
+                                                                        seg,
+                                                                    word: word,
+                                                                    sentence:
+                                                                        sentence,
+                                                                    dictionaryService:
+                                                                        widget
+                                                                            .dictionaryService!,
+                                                                    vocabService:
+                                                                        widget
+                                                                            .vocabService!,
+                                                                  ),
                                                             )
                                                           : _SyncedSegmentText(
                                                               segment: seg,
@@ -1558,40 +1645,43 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                                   activeWord,
                                                               fontSize: isActive
                                                                   ? _fontSize +
-                                                                      1.5
+                                                                        1.5
                                                                   : _fontSize -
-                                                                      1.5,
-                                                              onLongPressWord: (widget
-                                                                              .dictionaryService !=
+                                                                        1.5,
+                                                              onLongPressWord:
+                                                                  (widget.dictionaryService !=
                                                                           null &&
                                                                       widget.vocabService !=
                                                                           null)
-                                                                  ? (word,
-                                                                          sentence) =>
-                                                                      _showPodcastWordLookup(
-                                                                        context:
-                                                                            context,
-                                                                        episode:
-                                                                            widget.episode,
-                                                                        segment:
-                                                                            seg,
-                                                                        word:
-                                                                            word,
-                                                                        sentence:
-                                                                            sentence,
-                                                                        dictionaryService:
-                                                                            widget.dictionaryService!,
-                                                                        vocabService:
-                                                                            widget.vocabService!,
-                                                                      )
+                                                                  ? (
+                                                                      word,
+                                                                      sentence,
+                                                                    ) => _showPodcastWordLookup(
+                                                                      context:
+                                                                          context,
+                                                                      episode:
+                                                                          widget
+                                                                              .episode,
+                                                                      segment:
+                                                                          seg,
+                                                                      word:
+                                                                          word,
+                                                                      sentence:
+                                                                          sentence,
+                                                                      dictionaryService:
+                                                                          widget
+                                                                              .dictionaryService!,
+                                                                      vocabService:
+                                                                          widget
+                                                                              .vocabService!,
+                                                                    )
                                                                   : null,
                                                             ),
                                                     ),
                                                     if (widget.vocabService !=
                                                         null)
                                                       IconButton(
-                                                        tooltip:
-                                                            'Save phrase to Vocab',
+                                                        tooltip: 'Save phrase to Vocab',
                                                         visualDensity:
                                                             VisualDensity
                                                                 .compact,
@@ -1599,24 +1689,30 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                           Icons
                                                               .bookmark_add_outlined,
                                                           size: 18,
-                                                          color: InnerFrenchColors
-                                                              .cream
-                                                              .withValues(
-                                                            alpha: 0.55,
-                                                          ),
+                                                          color:
+                                                              InnerFrenchColors
+                                                                  .cream
+                                                                  .withValues(
+                                                                    alpha: 0.55,
+                                                                  ),
                                                         ),
                                                         onPressed: () {
                                                           final secs =
                                                               seg.startMs ~/
-                                                                  1000;
-                                                          final mm = (secs ~/ 60)
-                                                              .toString()
-                                                              .padLeft(2, '0');
+                                                              1000;
+                                                          final mm =
+                                                              (secs ~/ 60)
+                                                                  .toString()
+                                                                  .padLeft(
+                                                                    2,
+                                                                    '0',
+                                                                  );
                                                           final ss = (secs % 60)
                                                               .toString()
                                                               .padLeft(2, '0');
                                                           showModalBottomSheet<
-                                                              bool>(
+                                                            bool
+                                                          >(
                                                             context: context,
                                                             isScrollControlled:
                                                                 true,
@@ -1624,8 +1720,7 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                             backgroundColor:
                                                                 Colors
                                                                     .transparent,
-                                                            builder: (_) =>
-                                                                SaveVocabSheet(
+                                                            builder: (_) => SaveVocabSheet(
                                                               vocabService: widget
                                                                   .vocabService!,
                                                               initialTerm:
@@ -1671,8 +1766,10 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                   backgroundColor: InnerFrenchColors.mint,
                                   foregroundColor: InnerFrenchColors.midnight,
                                 ),
-                                icon: const Icon(Icons.my_location_rounded,
-                                    size: 16),
+                                icon: const Icon(
+                                  Icons.my_location_rounded,
+                                  size: 16,
+                                ),
                                 label: const Text(
                                   'Sync to audio',
                                   style: TextStyle(fontWeight: FontWeight.w700),
@@ -1745,8 +1842,11 @@ class _CompactTranscriptTransport extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                icon: const Icon(Icons.replay_5_rounded,
-                    color: InnerFrenchColors.cream, size: 28),
+                icon: const Icon(
+                  Icons.replay_5_rounded,
+                  color: InnerFrenchColors.cream,
+                  size: 28,
+                ),
                 onPressed: audioHandler.rewind5s,
               ),
               const SizedBox(width: 24),
@@ -1765,8 +1865,11 @@ class _CompactTranscriptTransport extends StatelessWidget {
               ),
               const SizedBox(width: 24),
               IconButton(
-                icon: const Icon(Icons.forward_10_rounded,
-                    color: InnerFrenchColors.cream, size: 28),
+                icon: const Icon(
+                  Icons.forward_10_rounded,
+                  color: InnerFrenchColors.cream,
+                  size: 28,
+                ),
                 onPressed: () =>
                     audioHandler.skipBy(const Duration(seconds: 10)),
               ),
@@ -1827,9 +1930,8 @@ class _PasteTranscriptSheetState extends State<PasteTranscriptSheet> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1840,8 +1942,10 @@ class _PasteTranscriptSheetState extends State<PasteTranscriptSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final media = MediaQuery.of(context);
-    final bottomSpace =
-        math.max(media.viewInsets.bottom, media.viewPadding.bottom);
+    final bottomSpace = math.max(
+      media.viewInsets.bottom,
+      media.viewPadding.bottom,
+    );
 
     return Container(
       constraints: BoxConstraints(maxHeight: media.size.height * 0.9),
@@ -1855,79 +1959,80 @@ class _PasteTranscriptSheetState extends State<PasteTranscriptSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: cs.outline,
-                borderRadius: BorderRadius.circular(2),
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: cs.outline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Paste & Auto-Sync Transcript',
-            style: TextStyle(
-              color: cs.onSurface,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Copy the transcript from ${widget.episode.source.name} and paste it below. Sentences and words will sync automatically to ${widget.episode.badgeLabel}.',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _openOfficialTranscript,
-            icon: const Icon(Icons.open_in_new_rounded, size: 16),
-            label: Text(
-              'Open Episode Transcript on ${widget.episode.source.websiteDomain}',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            maxLines: 7,
-            decoration: InputDecoration(
-              hintText: 'Bonjour à tous et bienvenue dans ce nouvel épisode...',
-              filled: true,
-              fillColor: cs.surfaceContainerHigh,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
+            const SizedBox(height: 14),
+            Text(
+              'Paste & Auto-Sync Transcript',
+              style: TextStyle(
+                color: cs.onSurface,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _saving ? null : _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: InnerFrenchColors.cobalt,
-                foregroundColor: InnerFrenchColors.cream,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+            const SizedBox(height: 6),
+            Text(
+              'Copy the transcript from ${widget.episode.source.name} and paste it below. Sentences and words will sync automatically to ${widget.episode.badgeLabel}.',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _openOfficialTranscript,
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(
+                'Open Episode Transcript on ${widget.episode.source.websiteDomain}',
               ),
-              child: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: InnerFrenchColors.cream,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              maxLines: 7,
+              decoration: InputDecoration(
+                hintText:
+                    'Bonjour à tous et bienvenue dans ce nouvel épisode...',
+                filled: true,
+                fillColor: cs.surfaceContainerHigh,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: InnerFrenchColors.cobalt,
+                  foregroundColor: InnerFrenchColors.cream,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: InnerFrenchColors.cream,
+                        ),
+                      )
+                    : const Text(
+                        'Sync Transcript',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    )
-                  : const Text(
-                      'Sync Transcript',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

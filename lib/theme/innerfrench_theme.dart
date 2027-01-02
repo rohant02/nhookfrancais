@@ -67,7 +67,9 @@ class InnerFrenchTheme {
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: InnerFrenchColors.mint,
-        inactiveTrackColor: InnerFrenchColors.periwinkle.withValues(alpha: 0.25),
+        inactiveTrackColor: InnerFrenchColors.periwinkle.withValues(
+          alpha: 0.25,
+        ),
         thumbColor: InnerFrenchColors.cream,
         overlayColor: InnerFrenchColors.mint.withValues(alpha: 0.2),
         trackHeight: 4,
@@ -145,10 +147,7 @@ class InnerFrenchTheme {
       chipTheme: ChipThemeData(
         backgroundColor: InnerFrenchColors.creamElevated,
         selectedColor: InnerFrenchColors.cobalt,
-        labelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),

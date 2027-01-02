@@ -38,8 +38,10 @@ class TinyAsrModelService extends ChangeNotifier {
   String? get statusMessage => _statusMessage;
   String? get errorMessage => _errorMessage;
 
-  String get asrPath => '${_modelDir!.path}${Platform.pathSeparator}$asrFileName';
-  String get vadPath => '${_modelDir!.path}${Platform.pathSeparator}$vadFileName';
+  String get asrPath =>
+      '${_modelDir!.path}${Platform.pathSeparator}$asrFileName';
+  String get vadPath =>
+      '${_modelDir!.path}${Platform.pathSeparator}$vadFileName';
 
   String get storageSizeLabel {
     if (_storageSizeBytes <= 0) return '0 MB';
@@ -137,7 +139,9 @@ class TinyAsrModelService extends ChangeNotifier {
 
       await _refreshState();
       if (!_isDownloaded) {
-        throw const FormatException('Downloaded TinyASR model files appear incomplete.');
+        throw const FormatException(
+          'Downloaded TinyASR model files appear incomplete.',
+        );
       }
 
       _downloadProgress = 1.0;

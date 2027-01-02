@@ -36,7 +36,14 @@ class WordLookupSheet extends StatefulWidget {
 }
 
 class _WordLookupSheetState extends State<WordLookupSheet> {
-  static const _pronouns6 = ['je', 'tu', 'il/elle', 'nous', 'vous', 'ils/elles'];
+  static const _pronouns6 = [
+    'je',
+    'tu',
+    'il/elle',
+    'nous',
+    'vous',
+    'ils/elles',
+  ];
   static const _pronounsImp = ['tu', 'nous', 'vous'];
   static const _pronounsPp = ['masc. sg.', 'masc. pl.', 'fém. sg.', 'fém. pl.'];
 
@@ -87,9 +94,8 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
       ),
     );
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved "$term" to Vocab')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Saved "$term" to Vocab')));
       Navigator.pop(context);
     }
   }
@@ -100,8 +106,10 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? InnerFrenchColors.mint : InnerFrenchColors.cobalt;
     final media = MediaQuery.of(context);
-    final bottomSpace =
-        math.max(media.viewInsets.bottom, media.viewPadding.bottom);
+    final bottomSpace = math.max(
+      media.viewInsets.bottom,
+      media.viewPadding.bottom,
+    );
 
     return ListenableBuilder(
       listenable: widget.dictionaryService,
@@ -262,7 +270,10 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
                                 backgroundColor: InnerFrenchColors.cobalt,
                                 foregroundColor: InnerFrenchColors.cream,
                               ),
-                              icon: const Icon(Icons.download_rounded, size: 18),
+                              icon: const Icon(
+                                Icons.download_rounded,
+                                size: 18,
+                              ),
                               label: const Text(
                                 'Download Offline Dictionary',
                                 style: TextStyle(fontWeight: FontWeight.w800),
@@ -295,7 +306,10 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
                     ),
                     child: Text(
                       'No offline dictionary entry found for "${res?.query ?? widget.rawWord}". You can still tap Save above to add it with your own note.',
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                      style: TextStyle(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ] else ...[
@@ -324,7 +338,9 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          ...res.inflections.take(5).map(
+                          ...res.inflections
+                              .take(5)
+                              .map(
                                 (m) => Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Row(
@@ -357,7 +373,9 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
                                               ),
                                             ],
                                           ),
-                                          style: const TextStyle(fontSize: 13.5),
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -382,7 +400,8 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
                   if (res.lemmaDefinitions.isNotEmpty &&
                       res.conjugationLemma != res.query) ...[
                     _DefinitionsSection(
-                      title: 'INFINITIVE: ${res.conjugationLemma!.toUpperCase()}',
+                      title:
+                          'INFINITIVE: ${res.conjugationLemma!.toUpperCase()}',
                       definitions: res.lemmaDefinitions,
                       accent: accent,
                     ),
@@ -406,8 +425,11 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.table_chart_rounded,
-                                size: 18, color: accent),
+                            Icon(
+                              Icons.table_chart_rounded,
+                              size: 18,
+                              color: accent,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -501,10 +523,10 @@ class _WordLookupSheetState extends State<WordLookupSheet> {
     final labels = forms.length == 6
         ? _pronouns6
         : forms.length == 3
-            ? _pronounsImp
-            : forms.length == 4
-                ? _pronounsPp
-                : List<String>.filled(forms.length, '');
+        ? _pronounsImp
+        : forms.length == 4
+        ? _pronounsPp
+        : List<String>.filled(forms.length, '');
 
     return Container(
       width: double.infinity,
@@ -583,33 +605,33 @@ class _DefinitionsSection extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         ...definitions.asMap().entries.map(
-              (entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${entry.key + 1}. ',
-                      style: TextStyle(
-                        color: accent,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        entry.value,
-                        style: TextStyle(
-                          color: cs.onSurface,
-                          fontSize: 14,
-                          height: 1.35,
-                        ),
-                      ),
-                    ),
-                  ],
+          (entry) => Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${entry.key + 1}. ',
+                  style: TextStyle(
+                    color: accent,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Text(
+                    entry.value,
+                    style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: 14,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
       ],
     );
   }

@@ -15,8 +15,9 @@ enum TranscriptionEngine {
 
   const TranscriptionEngine(this.id, this.label);
 
-  static TranscriptionEngine fromId(String? raw) =>
-      raw == 'tinyasr' ? TranscriptionEngine.tinyAsr : TranscriptionEngine.whisperApi;
+  static TranscriptionEngine fromId(String? raw) => raw == 'tinyasr'
+      ? TranscriptionEngine.tinyAsr
+      : TranscriptionEngine.whisperApi;
 }
 
 class EpisodeProgress {
@@ -66,9 +67,9 @@ class ProgressService extends ChangeNotifier {
   final List<PodcastSource> _customPodcasts = [];
   List<PodcastSource> get customPodcasts => List.unmodifiable(_customPodcasts);
   List<PodcastSource> get allPodcasts => [
-        ...PodcastSource.builtIn,
-        ..._customPodcasts,
-      ];
+    ...PodcastSource.builtIn,
+    ..._customPodcasts,
+  ];
 
   PodcastSource _selectedPodcast = PodcastSource.innerFrench;
   PodcastSource get selectedPodcast => _selectedPodcast;
@@ -80,8 +81,9 @@ class ProgressService extends ChangeNotifier {
     _themeMode = savedTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
     _loadCustomPodcastsFromPrefs();
     _loadEpubReaderSettingsFromPrefs();
-    _transcriptionEngine =
-        TranscriptionEngine.fromId(_prefs.getString(_kTranscriptionEngineKey));
+    _transcriptionEngine = TranscriptionEngine.fromId(
+      _prefs.getString(_kTranscriptionEngineKey),
+    );
     _selectedPodcast = PodcastSource.fromId(
       _prefs.getString(_kSelectedPodcastKey),
       all: allPodcasts,
@@ -195,7 +197,9 @@ class ProgressService extends ChangeNotifier {
 
   Future<void> toggleThemeMode() async {
     await init();
-    _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    _themeMode = _themeMode == ThemeMode.dark
+        ? ThemeMode.light
+        : ThemeMode.dark;
     await _prefs.setString(
       _kThemeModeKey,
       _themeMode == ThemeMode.light ? 'light' : 'dark',
@@ -227,7 +231,11 @@ class ProgressService extends ChangeNotifier {
 
   EpisodeProgress getProgress(String episodeId) {
     if (!_initialized) {
-      return const EpisodeProgress(positionMs: 0, durationMs: 0, completed: false);
+      return const EpisodeProgress(
+        positionMs: 0,
+        durationMs: 0,
+        completed: false,
+      );
     }
     return EpisodeProgress(
       positionMs: _prefs.getInt('pos_$episodeId') ?? 0,
@@ -243,7 +251,8 @@ class ProgressService extends ChangeNotifier {
   ) async {
     await init();
     final posMs = position.inMilliseconds;
-    final durMs = duration?.inMilliseconds ?? _prefs.getInt('dur_$episodeId') ?? 0;
+    final durMs =
+        duration?.inMilliseconds ?? _prefs.getInt('dur_$episodeId') ?? 0;
     final isDone = durMs > 10000 && posMs >= (durMs * 0.96);
 
     await _prefs.setInt('pos_$episodeId', isDone ? 0 : posMs);
@@ -268,7 +277,7 @@ class ProgressService extends ChangeNotifier {
   // Optional Whisper auto-transcription configuration
   String get whisperApiUrl => _initialized
       ? (_prefs.getString(_kWhisperUrlKey) ??
-          'https://api.groq.com/openai/v1/audio/transcriptions')
+            'https://api.groq.com/openai/v1/audio/transcriptions')
       : 'https://api.groq.com/openai/v1/audio/transcriptions';
 
   String get whisperApiKey =>

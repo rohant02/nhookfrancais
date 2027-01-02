@@ -67,28 +67,28 @@ class VocabItem {
   }
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'term': term,
-        'lemma': lemma,
-        'translation': translation,
-        'context_sentence': contextSentence,
-        'source_type': sourceType.id,
-        'source_title': sourceTitle,
-        'source_location': sourceLocation,
-        'notes': notes,
-        'created_at_ms': createdAtMs,
-      };
+    'id': id,
+    'term': term,
+    'lemma': lemma,
+    'translation': translation,
+    'context_sentence': contextSentence,
+    'source_type': sourceType.id,
+    'source_title': sourceTitle,
+    'source_location': sourceLocation,
+    'notes': notes,
+    'created_at_ms': createdAtMs,
+  };
 
   factory VocabItem.fromMap(Map<String, dynamic> map) => VocabItem(
-        id: (map['id'] ?? '').toString(),
-        term: (map['term'] ?? '').toString(),
-        lemma: (map['lemma'] ?? '').toString(),
-        translation: (map['translation'] ?? '').toString(),
-        contextSentence: (map['context_sentence'] ?? '').toString(),
-        sourceType: VocabSourceType.fromId(map['source_type']?.toString()),
-        sourceTitle: (map['source_title'] ?? '').toString(),
-        sourceLocation: (map['source_location'] ?? '').toString(),
-        notes: (map['notes'] ?? '').toString(),
-        createdAtMs: (map['created_at_ms'] as num?)?.toInt() ?? 0,
-      );
+    id: (map['id'] ?? '').toString(),
+    term: (map['term'] ?? '').toString(),
+    lemma: (map['lemma'] ?? '').toString(),
+    translation: (map['translation'] ?? '').toString(),
+    contextSentence: (map['context_sentence'] ?? '').toString(),
+    sourceType: VocabSourceType.fromId(map['source_type']?.toString()),
+    sourceTitle: (map['source_title'] ?? '').toString(),
+    sourceLocation: (map['source_location'] ?? '').toString(),
+    notes: (map['notes'] ?? '').toString(),
+    createdAtMs: (map['created_at_ms'] as num?)?.toInt() ?? 0,
+  );
 }

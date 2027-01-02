@@ -41,12 +41,15 @@ class _SettingsSheetState extends State<SettingsSheet> {
   @override
   void initState() {
     super.initState();
-    _urlController =
-        TextEditingController(text: widget.progressService.whisperApiUrl);
-    _modelController =
-        TextEditingController(text: widget.progressService.whisperModel);
-    _keyController =
-        TextEditingController(text: widget.progressService.whisperApiKey);
+    _urlController = TextEditingController(
+      text: widget.progressService.whisperApiUrl,
+    );
+    _modelController = TextEditingController(
+      text: widget.progressService.whisperModel,
+    );
+    _keyController = TextEditingController(
+      text: widget.progressService.whisperApiKey,
+    );
   }
 
   @override
@@ -96,8 +99,10 @@ class _SettingsSheetState extends State<SettingsSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final media = MediaQuery.of(context);
-    final bottomSpace =
-        math.max(media.viewInsets.bottom, media.viewPadding.bottom);
+    final bottomSpace = math.max(
+      media.viewInsets.bottom,
+      media.viewPadding.bottom,
+    );
 
     return Container(
       constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
@@ -228,7 +233,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
                       selected: {engine},
                       onSelectionChanged: (sel) {
                         if (sel.isNotEmpty) {
-                          widget.progressService.setTranscriptionEngine(sel.first);
+                          widget.progressService.setTranscriptionEngine(
+                            sel.first,
+                          );
                         }
                       },
                     ),
@@ -272,7 +279,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   ),
                                 ),
                               ),
-                              if (modelSvc.isDownloaded && !modelSvc.isDownloading)
+                              if (modelSvc.isDownloaded &&
+                                  !modelSvc.isDownloading)
                                 TextButton(
                                   onPressed: modelSvc.deleteModel,
                                   child: const Text('Remove'),
@@ -311,10 +319,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                             const SizedBox(height: 6),
                             Text(
                               modelSvc.errorMessage!,
-                              style: TextStyle(
-                                color: cs.error,
-                                fontSize: 12,
-                              ),
+                              style: TextStyle(color: cs.error, fontSize: 12),
                             ),
                           ],
                         ],
@@ -332,7 +337,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
               ]),
               builder: (context, _) {
                 final enabled = widget.progressService.autoTranscribeDownloads;
-                final queueCount = widget.transcriptService.backgroundQueueCount;
+                final queueCount =
+                    widget.transcriptService.backgroundQueueCount;
                 return SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
@@ -464,7 +470,10 @@ class _SettingsSheetState extends State<SettingsSheet> {
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: InnerFrenchColors.mint.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
@@ -498,16 +507,18 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: (_testResult!.ok
-                          ? InnerFrenchColors.mint
-                          : InnerFrenchColors.rose)
-                      .withValues(alpha: 0.14),
+                  color:
+                      (_testResult!.ok
+                              ? InnerFrenchColors.mint
+                              : InnerFrenchColors.rose)
+                          .withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: (_testResult!.ok
-                            ? InnerFrenchColors.mint
-                            : InnerFrenchColors.rose)
-                        .withValues(alpha: 0.45),
+                    color:
+                        (_testResult!.ok
+                                ? InnerFrenchColors.mint
+                                : InnerFrenchColors.rose)
+                            .withValues(alpha: 0.45),
                   ),
                 ),
                 child: Column(
@@ -702,7 +713,8 @@ class _AppUpdatesSection extends StatelessWidget {
                   ),
                 ),
                 OutlinedButton.icon(
-                  onPressed: status == UpdateStatus.checking ||
+                  onPressed:
+                      status == UpdateStatus.checking ||
                           status == UpdateStatus.downloading
                       ? null
                       : () => updateService.checkForUpdate(),

@@ -12,16 +12,16 @@ class TranscriptWord {
   });
 
   TranscriptWord shiftedBy(int deltaMs) => TranscriptWord(
-        word: word,
-        startMs: startMs + deltaMs,
-        endMs: endMs + deltaMs,
-      );
+    word: word,
+    startMs: startMs + deltaMs,
+    endMs: endMs + deltaMs,
+  );
 
   Map<String, dynamic> toJson() => {
-        'word': word,
-        'startMs': startMs,
-        'endMs': endMs,
-      };
+    'word': word,
+    'startMs': startMs,
+    'endMs': endMs,
+  };
 
   factory TranscriptWord.fromJson(Map<String, dynamic> json) {
     final startMs = json['startMs'] is num
@@ -54,20 +54,20 @@ class TranscriptSegment {
   });
 
   TranscriptSegment shiftedBy(int deltaMs) => TranscriptSegment(
-        startMs: startMs + deltaMs,
-        endMs: endMs + deltaMs,
-        text: text,
-        words: words.map((w) => w.shiftedBy(deltaMs)).toList(),
-        hasWordTimestamps: hasWordTimestamps,
-      );
+    startMs: startMs + deltaMs,
+    endMs: endMs + deltaMs,
+    text: text,
+    words: words.map((w) => w.shiftedBy(deltaMs)).toList(),
+    hasWordTimestamps: hasWordTimestamps,
+  );
 
   Map<String, dynamic> toJson() => {
-        'startMs': startMs,
-        'endMs': endMs,
-        'text': text,
-        'hasWordTimestamps': hasWordTimestamps,
-        'words': words.map((w) => w.toJson()).toList(),
-      };
+    'startMs': startMs,
+    'endMs': endMs,
+    'text': text,
+    'hasWordTimestamps': hasWordTimestamps,
+    'words': words.map((w) => w.toJson()).toList(),
+  };
 
   factory TranscriptSegment.fromJson(Map<String, dynamic> json) {
     final rawStartMs = json['startMs'] is num
@@ -123,8 +123,15 @@ class TranscriptSegment {
   }
 
   /// Distributes word-level timestamps proportionally by character weight across a segment.
-  static List<TranscriptWord> synthesizeWords(String text, int startMs, int endMs) {
-    final tokens = text.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+  static List<TranscriptWord> synthesizeWords(
+    String text,
+    int startMs,
+    int endMs,
+  ) {
+    final tokens = text
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
     if (tokens.isEmpty) return const [];
     final span = (endMs - startMs).clamp(100, 10000000);
     final totalWeight = tokens.fold<int>(0, (sum, w) => sum + w.length + 1);
@@ -164,13 +171,12 @@ class EpisodeTranscript {
     int? offsetMs,
     List<TranscriptSegment>? segments,
     String? source,
-  }) =>
-      EpisodeTranscript(
-        episodeId: episodeId,
-        segments: segments ?? this.segments,
-        offsetMs: offsetMs ?? this.offsetMs,
-        source: source ?? this.source,
-      );
+  }) => EpisodeTranscript(
+    episodeId: episodeId,
+    segments: segments ?? this.segments,
+    offsetMs: offsetMs ?? this.offsetMs,
+    source: source ?? this.source,
+  );
 
   /// Returns a copy with all segment & word timestamps shifted by [deltaMs].
   EpisodeTranscript shiftedBy(int deltaMs) {
@@ -300,11 +306,11 @@ class EpisodeTranscript {
   }
 
   Map<String, dynamic> toJson() => {
-        'episodeId': episodeId,
-        'offsetMs': offsetMs,
-        'source': source,
-        'segments': segments.map((s) => s.toJson()).toList(),
-      };
+    'episodeId': episodeId,
+    'offsetMs': offsetMs,
+    'source': source,
+    'segments': segments.map((s) => s.toJson()).toList(),
+  };
 
   String toJsonString() => jsonEncode(toJson());
 
@@ -533,7 +539,10 @@ class EpisodeTranscript {
     final startAnchor = totalMs > (introOffsetMs + outroPaddingMs + 10000)
         ? introOffsetMs
         : 0;
-    final usableSpan = (totalMs - startAnchor - outroPaddingMs).clamp(5000, totalMs);
+    final usableSpan = (totalMs - startAnchor - outroPaddingMs).clamp(
+      5000,
+      totalMs,
+    );
 
     final totalChars = rawLines.fold<int>(0, (sum, l) => sum + l.length + 4);
     var cursor = startAnchor.toDouble();

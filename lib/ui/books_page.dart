@@ -44,9 +44,8 @@ class _BooksPageState extends State<BooksPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Import failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Import failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _importing = false);
@@ -146,9 +145,7 @@ class _BooksPageState extends State<BooksPage> {
                   decoration: BoxDecoration(
                     color: InnerFrenchColors.cobalt.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: accent.withValues(alpha: 0.35),
-                    ),
+                    border: Border.all(color: accent.withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     children: [
@@ -158,18 +155,16 @@ class _BooksPageState extends State<BooksPage> {
                         child: Text(
                           dictDownloading
                               ? (widget.dictionaryService.statusMessage ??
-                                  'Downloading offline dictionary...')
+                                    'Downloading offline dictionary...')
                               : 'Download the offline French dictionary & verb conjugator (~13 MB) for instant tap-to-lookup while reading.',
-                          style: TextStyle(
-                            color: cs.onSurface,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: cs.onSurface, fontSize: 12),
                         ),
                       ),
                       const SizedBox(width: 8),
                       if (!dictDownloading)
                         TextButton(
-                          onPressed: widget.dictionaryService.downloadDictionary,
+                          onPressed:
+                              widget.dictionaryService.downloadDictionary,
                           child: const Text(
                             'Get',
                             style: TextStyle(fontWeight: FontWeight.w800),
@@ -190,8 +185,9 @@ class _BooksPageState extends State<BooksPage> {
                                 width: 72,
                                 height: 72,
                                 decoration: BoxDecoration(
-                                  color: InnerFrenchColors.cobalt
-                                      .withValues(alpha: 0.16),
+                                  color: InnerFrenchColors.cobalt.withValues(
+                                    alpha: 0.16,
+                                  ),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: const Icon(

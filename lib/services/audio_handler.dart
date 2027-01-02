@@ -19,10 +19,7 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   Timer? _saveTimer;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
-  PodcastAudioHandler({
-    required this.downloads,
-    required this.progress,
-  }) {
+  PodcastAudioHandler({required this.downloads, required this.progress}) {
     // Broadcast PlaybackState on ALL state changes (playbackEventStream alone
     // does not always emit when playing toggles in just_audio, which can prevent
     // AudioService from entering foreground / posting the Android notification).
@@ -33,7 +30,10 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
       _player.speedStream.listen((_) => _broadcastState()),
       _player.durationStream.listen((dur) {
         final current = mediaItem.value;
-        if (current != null && dur != null && dur > Duration.zero && current.duration != dur) {
+        if (current != null &&
+            dur != null &&
+            dur > Duration.zero &&
+            current.duration != dur) {
           mediaItem.add(current.copyWith(duration: dur));
         }
       }),

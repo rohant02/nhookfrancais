@@ -93,13 +93,14 @@ class DictionaryService extends ChangeNotifier {
   CancelToken? _cancelToken;
 
   DictionaryService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 20),
-                receiveTimeout: const Duration(minutes: 5),
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 20),
+              receiveTimeout: const Duration(minutes: 5),
+            ),
+          );
 
   bool get isDownloaded => _isDownloaded;
   bool get isDownloading => _isDownloading;
@@ -350,7 +351,8 @@ class DictionaryService extends ChangeNotifier {
       query: query,
       displayWord: rawDisplay.isNotEmpty ? rawDisplay : query,
       ipa: entryRow?['ipa']?.toString() ?? '',
-      pos: entryRow?['pos']?.toString() ??
+      pos:
+          entryRow?['pos']?.toString() ??
           (inflections.isNotEmpty ? 'verb' : ''),
       gender: entryRow?['gender']?.toString() ?? '',
       definitions: defs,

@@ -62,10 +62,7 @@ class VocabService extends ChangeNotifier {
   Future<void> _reload() async {
     final db = _db;
     if (db == null) return;
-    final rows = await db.query(
-      _tableName,
-      orderBy: 'created_at_ms DESC',
-    );
+    final rows = await db.query(_tableName, orderBy: 'created_at_ms DESC');
     _items
       ..clear()
       ..addAll(rows.map(VocabItem.fromMap));
@@ -128,10 +125,7 @@ class VocabService extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<VocabItem> filtered({
-    String query = '',
-    VocabSourceType? sourceFilter,
-  }) {
+  List<VocabItem> filtered({String query = '', VocabSourceType? sourceFilter}) {
     final q = query.trim().toLowerCase();
     return _items.where((item) {
       if (sourceFilter != null && item.sourceType != sourceFilter) {
@@ -154,11 +148,12 @@ class VocabService extends ChangeNotifier {
         .replaceAll('\n', '<br>')
         .trim();
 
-    String htmlEscape(String raw) => cleanCell(raw)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('&lt;br&gt;', '<br>');
+    String htmlEscape(String raw) =>
+        cleanCell(raw)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('&lt;br&gt;', '<br>');
 
     final lines = <String>[];
     for (final item in items) {
@@ -179,8 +174,12 @@ class VocabService extends ChangeNotifier {
         backParts.add(htmlEscape(item.notes));
       }
       if (item.sourceTitle.isNotEmpty) {
-        final loc = item.sourceLocation.isNotEmpty ? ' • ${item.sourceLocation}' : '';
-        backParts.add('<small>${htmlEscape('${item.sourceTitle}$loc')}</small>');
+        final loc = item.sourceLocation.isNotEmpty
+            ? ' • ${item.sourceLocation}'
+            : '';
+        backParts.add(
+          '<small>${htmlEscape('${item.sourceTitle}$loc')}</small>',
+        );
       }
       final back = backParts.isEmpty ? '—' : backParts.join('<br>');
       final tag = 'nhook_francais ${item.sourceType.id}';
@@ -197,7 +196,9 @@ class VocabService extends ChangeNotifier {
     String deckName = 'nhook français',
   }) async {
     final tempDir = await getTemporaryDirectory();
-    final exportDir = Directory('${tempDir.path}${Platform.pathSeparator}exports');
+    final exportDir = Directory(
+      '${tempDir.path}${Platform.pathSeparator}exports',
+    );
     if (!await exportDir.exists()) {
       await exportDir.create(recursive: true);
     }
@@ -224,7 +225,9 @@ class VocabService extends ChangeNotifier {
 
   Future<String> exportToTsvFile(List<VocabItem> items) async {
     final tempDir = await getTemporaryDirectory();
-    final exportDir = Directory('${tempDir.path}${Platform.pathSeparator}exports');
+    final exportDir = Directory(
+      '${tempDir.path}${Platform.pathSeparator}exports',
+    );
     if (!await exportDir.exists()) {
       await exportDir.create(recursive: true);
     }
@@ -306,12 +309,15 @@ class VocabService extends ChangeNotifier {
             'size': 18,
           },
         ],
-        'css':
-            '.card { font-family: arial; font-size: 19px; text-align: center; color: #1A1C24; background-color: #F6F5F0; }',
+        'css': '.card { font-family: arial; font-size: 19px; text-align: center; color: #1A1C24; background-color: #F6F5F0; }',
         'latexPre': '',
         'latexPost': '',
         'req': [
-          [0, 'any', [0]],
+          [
+            0,
+            'any',
+            [0],
+          ],
         ],
       },
     });

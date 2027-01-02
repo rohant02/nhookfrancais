@@ -87,9 +87,8 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                         selected: selected,
                         accent: accent,
                         bg: chipBg,
-                        onTap: () => onChanged(
-                          settings.copyWith(readingMode: mode),
-                        ),
+                        onTap: () =>
+                            onChanged(settings.copyWith(readingMode: mode)),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -217,8 +216,9 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                             color: selected ? accent : fg,
                             fontFamily: fam.fontFamily,
                             fontSize: 14,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
                       ),
@@ -248,10 +248,11 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                   IconButton(
                     tooltip: 'Smaller text',
                     icon: Icon(Icons.text_decrease_rounded, color: fg),
-                    onPressed: settings.fontSize > EpubReaderSettings.minFontSize
+                    onPressed:
+                        settings.fontSize > EpubReaderSettings.minFontSize
                         ? () => onChanged(
-                              settings.copyWith(fontSize: settings.fontSize - 1),
-                            )
+                            settings.copyWith(fontSize: settings.fontSize - 1),
+                          )
                         : null,
                   ),
                   Expanded(
@@ -275,10 +276,11 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                   IconButton(
                     tooltip: 'Larger text',
                     icon: Icon(Icons.text_increase_rounded, color: fg),
-                    onPressed: settings.fontSize < EpubReaderSettings.maxFontSize
+                    onPressed:
+                        settings.fontSize < EpubReaderSettings.maxFontSize
                         ? () => onChanged(
-                              settings.copyWith(fontSize: settings.fontSize + 1),
-                            )
+                            settings.copyWith(fontSize: settings.fontSize + 1),
+                          )
                         : null,
                   ),
                 ],
@@ -312,9 +314,7 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                   divisions: 11,
                   value: settings.lineHeight,
                   onChanged: (v) => onChanged(
-                    settings.copyWith(
-                      lineHeight: (v * 20).round() / 20,
-                    ),
+                    settings.copyWith(lineHeight: (v * 20).round() / 20),
                   ),
                 ),
               ),
@@ -335,7 +335,8 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: _OptionPill(
                           selected:
-                              (settings.horizontalMargin - preset.$1).abs() < 1.0,
+                              (settings.horizontalMargin - preset.$1).abs() <
+                              1.0,
                           accent: accent,
                           bg: chipBg,
                           onTap: () => onChanged(
@@ -346,16 +347,18 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color:
-                                  (settings.horizontalMargin - preset.$1).abs() <
-                                          1.0
-                                      ? accent
-                                      : fg,
+                                  (settings.horizontalMargin - preset.$1)
+                                          .abs() <
+                                      1.0
+                                  ? accent
+                                  : fg,
                               fontSize: 13,
                               fontWeight:
-                                  (settings.horizontalMargin - preset.$1).abs() <
-                                          1.0
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
+                                  (settings.horizontalMargin - preset.$1)
+                                          .abs() <
+                                      1.0
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
                             ),
                           ),
                         ),
@@ -384,8 +387,7 @@ class EpubReaderSettingsSheet extends StatelessWidget {
                 ),
                 activeTrackColor: accent,
                 value: settings.justifyText,
-                onChanged: (v) =>
-                    onChanged(settings.copyWith(justifyText: v)),
+                onChanged: (v) => onChanged(settings.copyWith(justifyText: v)),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

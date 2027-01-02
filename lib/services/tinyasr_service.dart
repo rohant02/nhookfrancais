@@ -8,7 +8,8 @@ import '../models/transcript.dart';
 
 class TinyAsrProgressEvent {
   final String episodeId;
-  final String stage; // 'decoding', 'loading', 'transcribing', 'done', 'cancelled', 'error'
+  final String
+  stage; // 'decoding', 'loading', 'transcribing', 'done', 'cancelled', 'error'
   final double progress; // 0.0..1.0
   final double positionSec;
   final String? message;
@@ -25,7 +26,10 @@ class TinyAsrProgressEvent {
       TinyAsrProgressEvent(
         episodeId: (map['episodeId'] ?? '').toString(),
         stage: (map['stage'] ?? 'transcribing').toString(),
-        progress: ((map['progress'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.0),
+        progress: ((map['progress'] as num?)?.toDouble() ?? 0.0).clamp(
+          0.0,
+          1.0,
+        ),
         positionSec: (map['positionSec'] as num?)?.toDouble() ?? 0.0,
         message: map['message']?.toString(),
       );
@@ -33,10 +37,12 @@ class TinyAsrProgressEvent {
 
 /// Dart bridge to the native Android TinyASR `MethodChannel` + `EventChannel`.
 class TinyAsrService {
-  static const MethodChannel _method =
-      MethodChannel('com.example.innerfrench_player/tinyasr');
-  static const EventChannel _events =
-      EventChannel('com.example.innerfrench_player/tinyasr_events');
+  static const MethodChannel _method = MethodChannel(
+    'com.example.innerfrench_player/tinyasr',
+  );
+  static const EventChannel _events = EventChannel(
+    'com.example.innerfrench_player/tinyasr_events',
+  );
 
   Stream<TinyAsrProgressEvent>? _eventStream;
 
@@ -91,10 +97,14 @@ class TinyAsrService {
       if (rawWordsJson == null || rawWordsJson.isEmpty) {
         throw const FormatException('TinyASR returned an empty transcript.');
       }
-      final transcript =
-          EpisodeTranscript.fromTinyAsrWordsJson(episodeId, rawWordsJson);
+      final transcript = EpisodeTranscript.fromTinyAsrWordsJson(
+        episodeId,
+        rawWordsJson,
+      );
       if (transcript.isEmpty) {
-        throw const FormatException('TinyASR detected no spoken words in audio.');
+        throw const FormatException(
+          'TinyASR detected no spoken words in audio.',
+        );
       }
       return transcript;
     } finally {

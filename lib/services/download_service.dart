@@ -83,7 +83,8 @@ class DownloadService extends ChangeNotifier {
 
   Future<void> downloadEpisode(Episode episode) async {
     await init();
-    if (_progress.containsKey(episode.id) || _downloadedIds.contains(episode.id)) {
+    if (_progress.containsKey(episode.id) ||
+        _downloadedIds.contains(episode.id)) {
       return;
     }
 

@@ -167,9 +167,9 @@ class _PodcastSearchSheetState extends State<PodcastSearchSheet> {
   Future<void> _subscribeOnly(PodcastSource source) async {
     await widget.progressService.addCustomPodcast(source);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Subscribed to ${source.name}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Subscribed to ${source.name}')));
     }
   }
 
@@ -177,8 +177,10 @@ class _PodcastSearchSheetState extends State<PodcastSearchSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final media = MediaQuery.of(context);
-    final bottomSpace =
-        math.max(media.viewInsets.bottom, media.viewPadding.bottom);
+    final bottomSpace = math.max(
+      media.viewInsets.bottom,
+      media.viewPadding.bottom,
+    );
 
     return Container(
       constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
@@ -429,8 +431,9 @@ class _PodcastSearchSheetState extends State<PodcastSearchSheet> {
         ] else if (_results.isNotEmpty) ...[
           const SizedBox(height: 12),
           ..._results.map((result) {
-            final existing =
-                widget.progressService.findPodcastByFeedUrl(result.feedUrl);
+            final existing = widget.progressService.findPodcastByFeedUrl(
+              result.feedUrl,
+            );
             final subscribed = existing != null;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -472,10 +475,7 @@ class _PodcastSearchSheetState extends State<PodcastSearchSheet> {
       children: [
         Text(
           'Paste any podcast RSS 2.0 XML URL to preview its episodes and subscribe.',
-          style: TextStyle(
-            color: cs.onSurfaceVariant,
-            fontSize: 12.5,
-          ),
+          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
         ),
         const SizedBox(height: 10),
         TextField(
@@ -743,8 +743,9 @@ class _SearchResultCard extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: onTapSubscribe,
                   style: FilledButton.styleFrom(
-                    backgroundColor:
-                        InnerFrenchColors.mint.withValues(alpha: 0.2),
+                    backgroundColor: InnerFrenchColors.mint.withValues(
+                      alpha: 0.2,
+                    ),
                     foregroundColor: InnerFrenchColors.mint,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -774,7 +775,10 @@ class _SearchResultCard extends StatelessWidget {
                   ),
                   child: const Text(
                     'Add',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
             ],
@@ -881,16 +885,16 @@ class _PodcastThumb extends StatelessWidget {
   }
 
   Widget _fallback() => Container(
-        width: size,
-        height: size,
-        color: InnerFrenchColors.cobalt,
-        alignment: Alignment.center,
-        child: Icon(
-          Icons.podcasts_rounded,
-          color: InnerFrenchColors.cream,
-          size: size * 0.5,
-        ),
-      );
+    width: size,
+    height: size,
+    color: InnerFrenchColors.cobalt,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.podcasts_rounded,
+      color: InnerFrenchColors.cream,
+      size: size * 0.5,
+    ),
+  );
 }
 
 class _ErrorBanner extends StatelessWidget {

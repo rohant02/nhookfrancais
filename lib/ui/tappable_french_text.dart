@@ -52,8 +52,10 @@ class TappableFrenchText extends StatefulWidget {
 }
 
 class _TappableFrenchTextState extends State<TappableFrenchText> {
-  static final RegExp _wordRegex =
-      RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
+  static final RegExp _wordRegex = RegExp(
+    r"[\p{L}]+(?:['’\-][\p{L}]+)*",
+    unicode: true,
+  );
 
   final List<TapGestureRecognizer> _recognizers = [];
   late List<InlineSpan> _spans;
@@ -144,22 +146,13 @@ class _TappableFrenchTextState extends State<TappableFrenchText> {
           };
         _recognizers.add(recognizer);
         spans.add(
-          TextSpan(
-            text: word,
-            style: runStyle,
-            recognizer: recognizer,
-          ),
+          TextSpan(text: word, style: runStyle, recognizer: recognizer),
         );
         cursor = match.end;
       }
 
       if (cursor < runText.length) {
-        spans.add(
-          TextSpan(
-            text: runText.substring(cursor),
-            style: runStyle,
-          ),
-        );
+        spans.add(TextSpan(text: runText.substring(cursor), style: runStyle));
       }
 
       runGlobalOffset += runText.length;
@@ -170,9 +163,6 @@ class _TappableFrenchTextState extends State<TappableFrenchText> {
 
   @override
   Widget build(BuildContext context) {
-    return Text.rich(
-      TextSpan(children: _spans),
-      textAlign: widget.textAlign,
-    );
+    return Text.rich(TextSpan(children: _spans), textAlign: widget.textAlign);
   }
 }

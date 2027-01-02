@@ -112,9 +112,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
           controller: ctrl,
           keyboardType: TextInputType.number,
           autofocus: true,
-          decoration: InputDecoration(
-            hintText: '1 – $_totalPages',
-          ),
+          decoration: InputDecoration(hintText: '1 – $_totalPages'),
         ),
         actions: [
           TextButton(
@@ -151,15 +149,15 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
               widget.book.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             if (_totalPages > 0)
               Text(
                 'Page $_currentPage of $_totalPages',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: cs.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
               ),
           ],
         ),
@@ -260,8 +258,10 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
                           Expanded(
                             child: FilledButton.tonalIcon(
                               onPressed: _lookupSelected,
-                              icon:
-                                  const Icon(Icons.translate_rounded, size: 17),
+                              icon: const Icon(
+                                Icons.translate_rounded,
+                                size: 17,
+                              ),
                               label: const Text(
                                 'Look Up',
                                 style: TextStyle(fontWeight: FontWeight.w700),

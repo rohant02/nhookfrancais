@@ -63,7 +63,8 @@ class _HomePageState extends State<HomePage> {
   _EpisodeFilter _filter = _EpisodeFilter.all;
   bool _newestFirst = false; // Default E01 first as recommended by innerFrench
 
-  List<Episode> get _allEpisodes => _episodesBySource[_selectedSource] ?? const [];
+  List<Episode> get _allEpisodes =>
+      _episodesBySource[_selectedSource] ?? const [];
   bool get _loading => _loadingBySource[_selectedSource] ?? true;
   bool get _fromCache => _fromCacheBySource[_selectedSource] ?? false;
   String? get _error => _errorBySource[_selectedSource];
@@ -99,10 +100,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _loadFeed({
-    PodcastSource? source,
-    bool silent = false,
-  }) async {
+  Future<void> _loadFeed({PodcastSource? source, bool silent = false}) async {
     final target = source ?? _selectedSource;
     if (!silent) {
       setState(() {
@@ -165,8 +163,9 @@ class _HomePageState extends State<HomePage> {
 
   Episode? _heroPlayTarget() {
     if (_allEpisodes.isEmpty) return null;
-    final lastId =
-        widget.progressService.lastPlayedEpisodeIdFor(_selectedSource);
+    final lastId = widget.progressService.lastPlayedEpisodeIdFor(
+      _selectedSource,
+    );
     if (lastId != null) {
       final found = _allEpisodes.where((e) => e.id == lastId).firstOrNull;
       if (found != null) return found;
@@ -229,9 +228,8 @@ class _HomePageState extends State<HomePage> {
       await widget.audioHandler.playEpisode(ep);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Playback error: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Playback error: $e')));
       }
     }
   }
@@ -340,7 +338,12 @@ class _HomePageState extends State<HomePage> {
                           ),
                           child: SafeArea(
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 52, 18, 16),
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                52,
+                                18,
+                                16,
+                              ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
@@ -352,8 +355,9 @@ class _HomePageState extends State<HomePage> {
                                       borderRadius: BorderRadius.circular(16),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.4),
+                                          color: Colors.black.withValues(
+                                            alpha: 0.4,
+                                          ),
                                           blurRadius: 20,
                                           offset: const Offset(0, 8),
                                         ),
@@ -367,15 +371,16 @@ class _HomePageState extends State<HomePage> {
                                               fit: BoxFit.cover,
                                               errorBuilder: (_, _, _) =>
                                                   Container(
-                                                color: InnerFrenchColors.cream,
-                                                alignment: Alignment.center,
-                                                child: const Icon(
-                                                  Icons.podcasts_rounded,
-                                                  color:
-                                                      InnerFrenchColors.cobalt,
-                                                  size: 48,
-                                                ),
-                                              ),
+                                                    color:
+                                                        InnerFrenchColors.cream,
+                                                    alignment: Alignment.center,
+                                                    child: const Icon(
+                                                      Icons.podcasts_rounded,
+                                                      color: InnerFrenchColors
+                                                          .cobalt,
+                                                      size: 48,
+                                                    ),
+                                                  ),
                                             )
                                           : Container(
                                               color: InnerFrenchColors.cream,
@@ -404,8 +409,9 @@ class _HomePageState extends State<HomePage> {
                                           decoration: BoxDecoration(
                                             color: InnerFrenchColors.rose
                                                 .withValues(alpha: 0.25),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: const Text(
                                             'PODCAST ARCHIVE',
@@ -449,9 +455,9 @@ class _HomePageState extends State<HomePage> {
                                                   InnerFrenchColors.midnight,
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 16,
-                                                vertical: 8,
-                                              ),
+                                                    horizontal: 16,
+                                                    vertical: 8,
+                                                  ),
                                               minimumSize: Size.zero,
                                               tapTargetSize:
                                                   MaterialTapTargetSize
@@ -464,7 +470,8 @@ class _HomePageState extends State<HomePage> {
                                             label: Text(
                                               widget.progressService
                                                           .lastPlayedEpisodeIdFor(
-                                                              _selectedSource) !=
+                                                            _selectedSource,
+                                                          ) !=
                                                       null
                                                   ? 'Resume ${heroTarget.badgeLabel}'
                                                   : 'Start ${heroTarget.badgeLabel}',
@@ -495,10 +502,14 @@ class _HomePageState extends State<HomePage> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: InnerFrenchColors.mint.withValues(alpha: 0.16),
+                            color: InnerFrenchColors.mint.withValues(
+                              alpha: 0.16,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: InnerFrenchColors.mint.withValues(alpha: 0.4),
+                              color: InnerFrenchColors.mint.withValues(
+                                alpha: 0.4,
+                              ),
                             ),
                           ),
                           child: Row(
@@ -541,7 +552,9 @@ class _HomePageState extends State<HomePage> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: InnerFrenchColors.amber.withValues(alpha: 0.16),
+                            color: InnerFrenchColors.amber.withValues(
+                              alpha: 0.16,
+                            ),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
@@ -619,32 +632,43 @@ class _HomePageState extends State<HomePage> {
                                           label: 'All',
                                           selected:
                                               _filter == _EpisodeFilter.all,
-                                          onTap: () => setState(() =>
-                                              _filter = _EpisodeFilter.all),
+                                          onTap: () => setState(
+                                            () => _filter = _EpisodeFilter.all,
+                                          ),
                                         ),
                                         const SizedBox(width: 8),
                                         _FilterChip(
-                                          label: 'Downloaded ($downloadedCount)',
-                                          selected: _filter ==
+                                          label:
+                                              'Downloaded ($downloadedCount)',
+                                          selected:
+                                              _filter ==
                                               _EpisodeFilter.downloaded,
-                                          onTap: () => setState(() => _filter =
-                                              _EpisodeFilter.downloaded),
+                                          onTap: () => setState(
+                                            () => _filter =
+                                                _EpisodeFilter.downloaded,
+                                          ),
                                         ),
                                         const SizedBox(width: 8),
                                         _FilterChip(
                                           label: 'In Progress',
-                                          selected: _filter ==
+                                          selected:
+                                              _filter ==
                                               _EpisodeFilter.inProgress,
-                                          onTap: () => setState(() => _filter =
-                                              _EpisodeFilter.inProgress),
+                                          onTap: () => setState(
+                                            () => _filter =
+                                                _EpisodeFilter.inProgress,
+                                          ),
                                         ),
                                         const SizedBox(width: 8),
                                         _FilterChip(
                                           label: 'Unplayed',
-                                          selected: _filter ==
+                                          selected:
+                                              _filter ==
                                               _EpisodeFilter.unplayed,
-                                          onTap: () => setState(() => _filter =
-                                              _EpisodeFilter.unplayed),
+                                          onTap: () => setState(
+                                            () => _filter =
+                                                _EpisodeFilter.unplayed,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -749,7 +773,8 @@ class _HomePageState extends State<HomePage> {
                                 return StreamBuilder<PlaybackState>(
                                   stream: widget.audioHandler.playbackState,
                                   builder: (context, stateSnap) {
-                                    final isPlayingThis = isCurrent &&
+                                    final isPlayingThis =
+                                        isCurrent &&
                                         (stateSnap.data?.playing ?? false);
                                     return _EpisodeCard(
                                       episode: ep,
@@ -839,7 +864,8 @@ class _HomePageState extends State<HomePage> {
 
     try {
       await widget.downloadService.downloadEpisode(ep);
-      final queuedTranscript = widget.downloadService.isDownloaded(ep.id) &&
+      final queuedTranscript =
+          widget.downloadService.isDownloaded(ep.id) &&
           widget.transcriptService.enqueueBackgroundTranscription(
             episode: ep,
             downloads: widget.downloadService,
@@ -858,9 +884,8 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Download failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Download failed: $e')));
       }
     }
   }
@@ -903,8 +928,7 @@ class _PodcastSwitcher extends StatelessWidget {
             Icon(
               Icons.podcasts_rounded,
               size: 16,
-              color:
-                  isSelected ? InnerFrenchColors.mint : cs.onSurfaceVariant,
+              color: isSelected ? InnerFrenchColors.mint : cs.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -1056,14 +1080,15 @@ class _EpisodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeAccent =
-        isDark ? InnerFrenchColors.mint : InnerFrenchColors.cobalt;
+    final activeAccent = isDark
+        ? InnerFrenchColors.mint
+        : InnerFrenchColors.cobalt;
 
     return Material(
       color: isCurrent
           ? (isDark
-              ? InnerFrenchColors.cobalt.withValues(alpha: 0.25)
-              : InnerFrenchColors.cobalt.withValues(alpha: 0.08))
+                ? InnerFrenchColors.cobalt.withValues(alpha: 0.25)
+                : InnerFrenchColors.cobalt.withValues(alpha: 0.08))
           : cs.surfaceContainer,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
@@ -1111,8 +1136,9 @@ class _EpisodeCard extends StatelessWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: InnerFrenchColors.cobaltDeep
-                                .withValues(alpha: 0.88),
+                            color: InnerFrenchColors.cobaltDeep.withValues(
+                              alpha: 0.88,
+                            ),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
@@ -1141,7 +1167,9 @@ class _EpisodeCard extends StatelessWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: isCurrent ? activeAccent : cs.onSurface,
+                                  color: isCurrent
+                                      ? activeAccent
+                                      : cs.onSurface,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14.5,
                                   height: 1.25,
@@ -1209,7 +1237,9 @@ class _EpisodeCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: cs.onSurfaceVariant.withValues(alpha: 0.85),
+                              color: cs.onSurfaceVariant.withValues(
+                                alpha: 0.85,
+                              ),
                               fontSize: 12,
                               height: 1.35,
                             ),
@@ -1232,8 +1262,8 @@ class _EpisodeCard extends StatelessWidget {
                               : cs.surfaceContainerHigh,
                           foregroundColor: isCurrent
                               ? (isDark
-                                  ? InnerFrenchColors.midnight
-                                  : InnerFrenchColors.cream)
+                                    ? InnerFrenchColors.midnight
+                                    : InnerFrenchColors.cream)
                               : cs.onSurface,
                         ),
                         icon: Icon(
@@ -1363,10 +1393,7 @@ class SpotifyMiniPlayer extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               gradient: const LinearGradient(
-                colors: [
-                  InnerFrenchColors.cobalt,
-                  Color(0xFF122C6F),
-                ],
+                colors: [InnerFrenchColors.cobalt, Color(0xFF122C6F)],
               ),
               boxShadow: [
                 BoxShadow(
@@ -1428,8 +1455,9 @@ class SpotifyMiniPlayer extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: InnerFrenchColors.cream
-                                        .withValues(alpha: 0.74),
+                                    color: InnerFrenchColors.cream.withValues(
+                                      alpha: 0.74,
+                                    ),
                                     fontSize: 11.5,
                                   ),
                                 );
@@ -1480,8 +1508,10 @@ class SpotifyMiniPlayer extends StatelessWidget {
                       builder: (context, durSnap) {
                         final total = durSnap.data ?? episode.duration;
                         final fraction = total.inMilliseconds > 0
-                            ? (pos.inMilliseconds / total.inMilliseconds)
-                                .clamp(0.0, 1.0)
+                            ? (pos.inMilliseconds / total.inMilliseconds).clamp(
+                                0.0,
+                                1.0,
+                              )
                             : 0.0;
                         return LinearProgressIndicator(
                           value: fraction,

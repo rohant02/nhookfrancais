@@ -171,10 +171,14 @@ class EpubReaderSettings {
     return EpubReaderSettings(
       fontSize: (fontSize ?? this.fontSize).clamp(minFontSize, maxFontSize),
       fontFamily: fontFamily ?? this.fontFamily,
-      lineHeight:
-          (lineHeight ?? this.lineHeight).clamp(minLineHeight, maxLineHeight),
-      horizontalMargin:
-          (horizontalMargin ?? this.horizontalMargin).clamp(12.0, 48.0),
+      lineHeight: (lineHeight ?? this.lineHeight).clamp(
+        minLineHeight,
+        maxLineHeight,
+      ),
+      horizontalMargin: (horizontalMargin ?? this.horizontalMargin).clamp(
+        12.0,
+        48.0,
+      ),
       theme: theme ?? this.theme,
       justifyText: justifyText ?? this.justifyText,
       paragraphIndent: paragraphIndent ?? this.paragraphIndent,
@@ -184,24 +188,28 @@ class EpubReaderSettings {
   }
 
   Map<String, dynamic> toJson() => {
-        'fontSize': fontSize,
-        'fontFamily': fontFamily.id,
-        'lineHeight': lineHeight,
-        'horizontalMargin': horizontalMargin,
-        'theme': theme.id,
-        'justifyText': justifyText,
-        'paragraphIndent': paragraphIndent,
-        'readingMode': readingMode.id,
-        'hintDismissed': hintDismissed,
-      };
+    'fontSize': fontSize,
+    'fontFamily': fontFamily.id,
+    'lineHeight': lineHeight,
+    'horizontalMargin': horizontalMargin,
+    'theme': theme.id,
+    'justifyText': justifyText,
+    'paragraphIndent': paragraphIndent,
+    'readingMode': readingMode.id,
+    'hintDismissed': hintDismissed,
+  };
 
   factory EpubReaderSettings.fromJson(Map<String, dynamic> json) {
-    final fontSize = ((json['fontSize'] as num?)?.toDouble() ?? 18.5)
-        .clamp(minFontSize, maxFontSize);
-    final lineHeight = ((json['lineHeight'] as num?)?.toDouble() ?? 1.52)
-        .clamp(minLineHeight, maxLineHeight);
-    final margin =
-        ((json['horizontalMargin'] as num?)?.toDouble() ?? 24.0).clamp(12.0, 48.0);
+    final fontSize = ((json['fontSize'] as num?)?.toDouble() ?? 18.5).clamp(
+      minFontSize,
+      maxFontSize,
+    );
+    final lineHeight = ((json['lineHeight'] as num?)?.toDouble() ?? 1.52).clamp(
+      minLineHeight,
+      maxLineHeight,
+    );
+    final margin = ((json['horizontalMargin'] as num?)?.toDouble() ?? 24.0)
+        .clamp(12.0, 48.0);
     return EpubReaderSettings(
       fontSize: fontSize,
       fontFamily: EpubFontFamily.fromId(json['fontFamily']?.toString()),
@@ -232,14 +240,14 @@ class EpubReaderSettings {
 
   @override
   int get hashCode => Object.hash(
-        fontSize,
-        fontFamily,
-        lineHeight,
-        horizontalMargin,
-        theme,
-        justifyText,
-        paragraphIndent,
-        readingMode,
-        hintDismissed,
-      );
+    fontSize,
+    fontFamily,
+    lineHeight,
+    horizontalMargin,
+    theme,
+    justifyText,
+    paragraphIndent,
+    readingMode,
+    hintDismissed,
+  );
 }

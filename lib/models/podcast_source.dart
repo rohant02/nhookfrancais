@@ -78,10 +78,7 @@ class PodcastSource {
     isBuiltIn: true,
   );
 
-  static const List<PodcastSource> builtIn = [
-    innerFrench,
-    liminalFrench,
-  ];
+  static const List<PodcastSource> builtIn = [innerFrench, liminalFrench];
 
   /// Alias kept for convenience where built-in defaults are referenced.
   static const List<PodcastSource> values = builtIn;
@@ -99,8 +96,9 @@ class PodcastSource {
   }) {
     final trimmedName = name.trim().isNotEmpty ? name.trim() : 'Custom Podcast';
     final trimmedFeed = feedUrl.trim();
-    final trimmedArtist =
-        artist.trim().isNotEmpty ? artist.trim() : trimmedName;
+    final trimmedArtist = artist.trim().isNotEmpty
+        ? artist.trim()
+        : trimmedName;
     final trimmedSubtitle = subtitle.trim().isNotEmpty
         ? subtitle.trim()
         : trimmedArtist;
@@ -124,18 +122,18 @@ class PodcastSource {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'subtitle': subtitle,
-        'artist': artist,
-        'album': album,
-        'feedUrl': feedUrl,
-        'cacheFileName': cacheFileName,
-        'defaultArtworkUrl': defaultArtworkUrl,
-        'websiteUrl': websiteUrl,
-        'websiteDomain': websiteDomain,
-        'isBuiltIn': isBuiltIn,
-      };
+    'id': id,
+    'name': name,
+    'subtitle': subtitle,
+    'artist': artist,
+    'album': album,
+    'feedUrl': feedUrl,
+    'cacheFileName': cacheFileName,
+    'defaultArtworkUrl': defaultArtworkUrl,
+    'websiteUrl': websiteUrl,
+    'websiteDomain': websiteDomain,
+    'isBuiltIn': isBuiltIn,
+  };
 
   factory PodcastSource.fromJson(Map<String, dynamic> json) {
     final feedUrl = (json['feedUrl'] as String? ?? '').trim();
@@ -151,7 +149,9 @@ class PodcastSource {
     return PodcastSource(
       id: resolvedId,
       name: resolvedName,
-      subtitle: subtitle.isNotEmpty ? subtitle : (artist.isNotEmpty ? artist : resolvedName),
+      subtitle: subtitle.isNotEmpty
+          ? subtitle
+          : (artist.isNotEmpty ? artist : resolvedName),
       artist: artist.isNotEmpty ? artist : resolvedName,
       album: (json['album'] as String? ?? '').trim().isNotEmpty
           ? (json['album'] as String).trim()

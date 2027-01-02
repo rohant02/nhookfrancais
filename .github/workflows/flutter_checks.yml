@@ -1,4 +1,4 @@
-name: CI
+name: Flutter Format, Analyze & Test
 
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.1'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: true
 

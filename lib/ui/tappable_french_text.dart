@@ -52,6 +52,9 @@ class TappableFrenchText extends StatefulWidget {
 }
 
 class _TappableFrenchTextState extends State<TappableFrenchText> {
+  static final RegExp _wordRegex =
+      RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
+
   final List<TapGestureRecognizer> _recognizers = [];
   late List<InlineSpan> _spans;
 
@@ -105,7 +108,6 @@ class _TappableFrenchTextState extends State<TappableFrenchText> {
         ? widget.styledSpans!
         : [EpubInlineSpan(text: widget.text)];
 
-    final wordRegex = RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
     final contextSource = widget.fullContextText ?? widget.text;
     var runGlobalOffset = widget.contextCharOffset;
 
@@ -118,7 +120,7 @@ class _TappableFrenchTextState extends State<TappableFrenchText> {
       final runText = run.text;
       var cursor = 0;
 
-      for (final match in wordRegex.allMatches(runText)) {
+      for (final match in _wordRegex.allMatches(runText)) {
         if (match.start > cursor) {
           spans.add(
             TextSpan(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
@@ -730,7 +731,14 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
 
   Widget _buildLivePreview(EpisodeTranscript transcript) {
     return StreamBuilder<Duration>(
-      stream: widget.audioHandler.positionStream,
+      stream: widget.audioHandler.positionStream.distinct((a, b) {
+        final sa = transcript.activeSegmentIndex(a);
+        final sb = transcript.activeSegmentIndex(b);
+        if (sa != sb) return false;
+        if (sa < 0) return true;
+        return transcript.activeWordIndex(sa, a) ==
+            transcript.activeWordIndex(sb, b);
+      }),
       initialData: widget.audioHandler.currentPosition,
       builder: (context, posSnap) {
         final pos = posSnap.data ?? Duration.zero;
@@ -835,7 +843,32 @@ class _SyncedSegmentText extends StatefulWidget {
 }
 
 class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
+  static final RegExp _wordRegex =
+      RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
+
   final List<LongPressGestureRecognizer> _recognizers = [];
+  InlineSpan? _cachedSpan;
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildSpan();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SyncedSegmentText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final callbackPresenceChanged =
+        (oldWidget.onLongPressWord != null) != (widget.onLongPressWord != null);
+    if (oldWidget.segment != widget.segment ||
+        oldWidget.isActive != widget.isActive ||
+        oldWidget.isPast != widget.isPast ||
+        oldWidget.activeWordIndex != widget.activeWordIndex ||
+        oldWidget.fontSize != widget.fontSize ||
+        callbackPresenceChanged) {
+      _rebuildSpan();
+    }
+  }
 
   @override
   void dispose() {
@@ -851,16 +884,17 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
   }
 
   LongPressGestureRecognizer? _makeRecognizer(String word) {
-    final cb = widget.onLongPressWord;
-    if (cb == null) return null;
+    if (widget.onLongPressWord == null) return null;
     final recognizer = LongPressGestureRecognizer()
-      ..onLongPress = () => cb(word, widget.segment.text);
+      ..onLongPress = () => widget.onLongPressWord?.call(
+            word,
+            widget.segment.text,
+          );
     _recognizers.add(recognizer);
     return recognizer;
   }
 
-  @override
-  Widget build(BuildContext context) {
+  void _rebuildSpan() {
     _disposeRecognizers();
     final segment = widget.segment;
     final isActive = widget.isActive;
@@ -879,13 +913,13 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
       );
 
       if (widget.onLongPressWord == null) {
-        return Text(segment.text, style: baseStyle);
+        _cachedSpan = TextSpan(text: segment.text, style: baseStyle);
+        return;
       }
 
-      final wordRegex = RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
       final spans = <InlineSpan>[];
       var cursor = 0;
-      for (final match in wordRegex.allMatches(segment.text)) {
+      for (final match in _wordRegex.allMatches(segment.text)) {
         if (match.start > cursor) {
           spans.add(
             TextSpan(
@@ -912,7 +946,8 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
           ),
         );
       }
-      return Text.rich(TextSpan(children: spans));
+      _cachedSpan = TextSpan(children: spans);
+      return;
     }
 
     final spans = <InlineSpan>[];
@@ -944,15 +979,18 @@ class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
       }
     }
 
-    return Text.rich(
-      TextSpan(
-        style: TextStyle(
-          fontSize: fontSize,
-          height: 1.45,
-        ),
-        children: spans,
+    _cachedSpan = TextSpan(
+      style: TextStyle(
+        fontSize: fontSize,
+        height: 1.45,
       ),
+      children: spans,
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(_cachedSpan ?? TextSpan(text: widget.segment.text));
   }
 }
 
@@ -986,7 +1024,11 @@ class FullTranscriptSheet extends StatefulWidget {
 class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _itemKeys = {};
+  final Map<int, ValueNotifier<int>> _rowVersions = {};
+  StreamSubscription<Duration>? _positionSub;
 
+  int _activeIdx = -1;
+  int _activeWordIdx = -1;
   int _lastScrolledIndex = -1;
   bool _autoScrollEnabled = true;
   bool _showTimingBar = false;
@@ -994,9 +1036,60 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
   double _fontSize = 21.0;
 
   @override
+  void initState() {
+    super.initState();
+    _syncCursorFromPosition(widget.audioHandler.currentPosition, scroll: false);
+    _positionSub = widget.audioHandler.positionStream.listen((pos) {
+      _syncCursorFromPosition(pos, scroll: true);
+    });
+  }
+
+  @override
   void dispose() {
+    _positionSub?.cancel();
+    for (final n in _rowVersions.values) {
+      n.dispose();
+    }
+    _rowVersions.clear();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  ValueNotifier<int> _rowNotifier(int index) =>
+      _rowVersions.putIfAbsent(index, () => ValueNotifier<int>(0));
+
+  void _bumpRow(int index) {
+    final notifier = _rowVersions[index];
+    if (notifier != null) {
+      notifier.value++;
+    }
+  }
+
+  void _syncCursorFromPosition(Duration pos, {required bool scroll}) {
+    if (!mounted) return;
+    final transcript =
+        widget.transcriptService.getLoadedTranscript(widget.episode.id);
+    if (transcript == null || transcript.isEmpty) return;
+
+    final nextIdx = transcript.activeSegmentIndex(pos);
+    final nextWord =
+        nextIdx >= 0 ? transcript.activeWordIndex(nextIdx, pos) : -1;
+
+    if (nextIdx == _activeIdx && nextWord == _activeWordIdx) {
+      return;
+    }
+
+    final prevIdx = _activeIdx;
+    _activeIdx = nextIdx;
+    _activeWordIdx = nextWord;
+
+    if (prevIdx != nextIdx) {
+      if (prevIdx >= 0) _bumpRow(prevIdx);
+      if (nextIdx >= 0) _bumpRow(nextIdx);
+      if (scroll) _scrollToSegment(nextIdx);
+    } else if (nextIdx >= 0) {
+      _bumpRow(nextIdx);
+    }
   }
 
   GlobalKey _keyFor(int index) =>
@@ -1307,271 +1400,260 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                               }
                               return false;
                             },
-                            child: StreamBuilder<Duration>(
-                              stream: widget.audioHandler.positionStream,
-                              initialData: widget.audioHandler.currentPosition,
-                              builder: (context, posSnap) {
-                                final pos = posSnap.data ?? Duration.zero;
-                                final activeIdx =
-                                    transcript.activeSegmentIndex(pos);
-                                _scrollToSegment(activeIdx);
+                            child: SingleChildScrollView(
+                              controller: _scrollController,
+                              padding:
+                                  const EdgeInsets.fromLTRB(22, 18, 22, 120),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var i = 0;
+                                      i < transcript.segments.length;
+                                      i++)
+                                    RepaintBoundary(
+                                      key: _keyFor(i),
+                                      child: ValueListenableBuilder<int>(
+                                        valueListenable: _rowNotifier(i),
+                                        builder: (context, _, _) {
+                                          final isActive = i == _activeIdx;
+                                          final isPast =
+                                              _activeIdx >= 0 && i < _activeIdx;
+                                          final activeWord = isActive
+                                              ? _activeWordIdx
+                                              : -1;
+                                          final seg = transcript.segments[i];
 
-                                return SingleChildScrollView(
-                                  controller: _scrollController,
-                                  padding: const EdgeInsets.fromLTRB(
-                                      22, 18, 22, 120),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      for (var i = 0;
-                                          i < transcript.segments.length;
-                                          i++)
-                                        Padding(
-                                          key: _keyFor(i),
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 10),
-                                          child: InkWell(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                            onTap: _lookupMode
-                                                ? null
-                                                : () {
-                                                    setState(() {
-                                                      _autoScrollEnabled = true;
-                                                    });
-                                                    widget.audioHandler.seek(
-                                                      transcript
-                                                          .seekPositionForSegment(
-                                                        transcript.segments[i],
-                                                      ),
-                                                    );
-                                                  },
-                                            onLongPress: () async {
-                                              final seg =
-                                                  transcript.segments[i];
-                                              final newOffsetMs =
-                                                  pos.inMilliseconds -
-                                                      seg.startMs;
-                                              await widget.transcriptService
-                                                  .setOffset(
-                                                widget.episode.id,
-                                                newOffsetMs,
-                                              );
-                                              if (context.mounted) {
-                                                setState(() {
-                                                  _autoScrollEnabled = true;
-                                                });
-                                                ScaffoldMessenger.of(context)
-                                                    .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      'Synced to this line (offset: ${(newOffsetMs / 1000).toStringAsFixed(1)}s)',
-                                                    ),
-                                                  ),
+                                          return Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              onTap: _lookupMode
+                                                  ? null
+                                                  : () {
+                                                      setState(() {
+                                                        _autoScrollEnabled =
+                                                            true;
+                                                      });
+                                                      widget.audioHandler.seek(
+                                                        transcript
+                                                            .seekPositionForSegment(
+                                                                seg),
+                                                      );
+                                                    },
+                                              onLongPress: () async {
+                                                final currentPos = widget
+                                                    .audioHandler
+                                                    .currentPosition;
+                                                final newOffsetMs =
+                                                    currentPos.inMilliseconds -
+                                                        seg.startMs;
+                                                await widget.transcriptService
+                                                    .setOffset(
+                                                  widget.episode.id,
+                                                  newOffsetMs,
                                                 );
-                                              }
-                                            },
-                                            child: AnimatedContainer(
-                                              duration: const Duration(
-                                                  milliseconds: 220),
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 8,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: i == activeIdx
-                                                    ? Colors.white
-                                                        .withValues(alpha: 0.1)
-                                                    : Colors.transparent,
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                              ),
-                                              child: Row(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Expanded(
-                                                    child: _lookupMode &&
-                                                            widget.dictionaryService !=
-                                                                null &&
-                                                            widget.vocabService !=
-                                                                null
-                                                        ? TappableFrenchText(
-                                                            text: transcript
-                                                                .segments[i]
-                                                                .text,
-                                                            style: TextStyle(
-                                                              color: i ==
-                                                                      activeIdx
-                                                                  ? InnerFrenchColors
-                                                                      .mint
-                                                                  : InnerFrenchColors
-                                                                      .cream
-                                                                      .withValues(
-                                                                          alpha:
-                                                                              0.92),
-                                                              fontSize: i ==
-                                                                      activeIdx
+                                                if (context.mounted) {
+                                                  setState(() {
+                                                    _autoScrollEnabled = true;
+                                                  });
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(
+                                                        'Synced to this line (offset: ${(newOffsetMs / 1000).toStringAsFixed(1)}s)',
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 8,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: isActive
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.1,
+                                                        )
+                                                      : Colors.transparent,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Expanded(
+                                                      child: _lookupMode &&
+                                                              widget.dictionaryService !=
+                                                                  null &&
+                                                              widget.vocabService !=
+                                                                  null
+                                                          ? TappableFrenchText(
+                                                              text: seg.text,
+                                                              style: TextStyle(
+                                                                color: isActive
+                                                                    ? InnerFrenchColors
+                                                                        .mint
+                                                                    : InnerFrenchColors
+                                                                        .cream
+                                                                        .withValues(
+                                                                        alpha:
+                                                                            0.92,
+                                                                      ),
+                                                                fontSize: isActive
+                                                                    ? _fontSize +
+                                                                        1.5
+                                                                    : _fontSize -
+                                                                        1.5,
+                                                                fontWeight:
+                                                                    isActive
+                                                                        ? FontWeight
+                                                                            .w800
+                                                                        : FontWeight
+                                                                            .w600,
+                                                                height: 1.4,
+                                                                decoration:
+                                                                    TextDecoration
+                                                                        .underline,
+                                                                decorationStyle:
+                                                                    TextDecorationStyle
+                                                                        .dotted,
+                                                                decorationColor:
+                                                                    InnerFrenchColors
+                                                                        .mint
+                                                                        .withValues(
+                                                                  alpha: 0.45,
+                                                                ),
+                                                              ),
+                                                              onTapWord: (word,
+                                                                      sentence) =>
+                                                                  _showPodcastWordLookup(
+                                                                context:
+                                                                    context,
+                                                                episode: widget
+                                                                    .episode,
+                                                                segment: seg,
+                                                                word: word,
+                                                                sentence:
+                                                                    sentence,
+                                                                dictionaryService:
+                                                                    widget
+                                                                        .dictionaryService!,
+                                                                vocabService: widget
+                                                                    .vocabService!,
+                                                              ),
+                                                            )
+                                                          : _SyncedSegmentText(
+                                                              segment: seg,
+                                                              isActive:
+                                                                  isActive,
+                                                              isPast: isPast,
+                                                              activeWordIndex:
+                                                                  activeWord,
+                                                              fontSize: isActive
                                                                   ? _fontSize +
                                                                       1.5
                                                                   : _fontSize -
                                                                       1.5,
-                                                              fontWeight: i ==
-                                                                      activeIdx
-                                                                  ? FontWeight
-                                                                      .w800
-                                                                  : FontWeight
-                                                                      .w600,
-                                                              height: 1.4,
-                                                              decoration:
-                                                                  TextDecoration
-                                                                      .underline,
-                                                              decorationStyle:
-                                                                  TextDecorationStyle
-                                                                      .dotted,
-                                                              decorationColor:
-                                                                  InnerFrenchColors
-                                                                      .mint
-                                                                      .withValues(
-                                                                          alpha:
-                                                                              0.45),
+                                                              onLongPressWord: (widget
+                                                                              .dictionaryService !=
+                                                                          null &&
+                                                                      widget.vocabService !=
+                                                                          null)
+                                                                  ? (word,
+                                                                          sentence) =>
+                                                                      _showPodcastWordLookup(
+                                                                        context:
+                                                                            context,
+                                                                        episode:
+                                                                            widget.episode,
+                                                                        segment:
+                                                                            seg,
+                                                                        word:
+                                                                            word,
+                                                                        sentence:
+                                                                            sentence,
+                                                                        dictionaryService:
+                                                                            widget.dictionaryService!,
+                                                                        vocabService:
+                                                                            widget.vocabService!,
+                                                                      )
+                                                                  : null,
                                                             ),
-                                                            onTapWord: (word,
-                                                                sentence) =>
-                                                                _showPodcastWordLookup(
-                                                              context: context,
-                                                              episode:
-                                                                  widget.episode,
-                                                              segment: transcript
-                                                                  .segments[i],
-                                                              word: word,
-                                                              sentence:
-                                                                  sentence,
-                                                              dictionaryService:
-                                                                  widget
-                                                                      .dictionaryService!,
+                                                    ),
+                                                    if (widget.vocabService !=
+                                                        null)
+                                                      IconButton(
+                                                        tooltip:
+                                                            'Save phrase to Vocab',
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .compact,
+                                                        icon: Icon(
+                                                          Icons
+                                                              .bookmark_add_outlined,
+                                                          size: 18,
+                                                          color: InnerFrenchColors
+                                                              .cream
+                                                              .withValues(
+                                                            alpha: 0.55,
+                                                          ),
+                                                        ),
+                                                        onPressed: () {
+                                                          final secs =
+                                                              seg.startMs ~/
+                                                                  1000;
+                                                          final mm = (secs ~/ 60)
+                                                              .toString()
+                                                              .padLeft(2, '0');
+                                                          final ss = (secs % 60)
+                                                              .toString()
+                                                              .padLeft(2, '0');
+                                                          showModalBottomSheet<
+                                                              bool>(
+                                                            context: context,
+                                                            isScrollControlled:
+                                                                true,
+                                                            useSafeArea: true,
+                                                            backgroundColor:
+                                                                Colors
+                                                                    .transparent,
+                                                            builder: (_) =>
+                                                                SaveVocabSheet(
                                                               vocabService: widget
                                                                   .vocabService!,
+                                                              initialTerm:
+                                                                  seg.text,
+                                                              initialContextSentence:
+                                                                  seg.text,
+                                                              sourceType:
+                                                                  VocabSourceType
+                                                                      .podcast,
+                                                              sourceTitle: widget
+                                                                  .episode
+                                                                  .cleanTitle,
+                                                              sourceLocation:
+                                                                  '${widget.episode.badgeLabel} • $mm:$ss',
                                                             ),
-                                                          )
-                                                        : _SyncedSegmentText(
-                                                            segment: transcript
-                                                                .segments[i],
-                                                            isActive:
-                                                                i == activeIdx,
-                                                            isPast:
-                                                                activeIdx >=
-                                                                        0 &&
-                                                                    i < activeIdx,
-                                                            activeWordIndex:
-                                                                i == activeIdx
-                                                                    ? transcript
-                                                                        .activeWordIndex(
-                                                                            i,
-                                                                            pos)
-                                                                    : -1,
-                                                            fontSize: i ==
-                                                                    activeIdx
-                                                                ? _fontSize +
-                                                                    1.5
-                                                                : _fontSize -
-                                                                    1.5,
-                                                            onLongPressWord: (widget
-                                                                            .dictionaryService !=
-                                                                        null &&
-                                                                    widget.vocabService !=
-                                                                        null)
-                                                                ? (word,
-                                                                        sentence) =>
-                                                                    _showPodcastWordLookup(
-                                                                      context:
-                                                                          context,
-                                                                      episode:
-                                                                          widget
-                                                                              .episode,
-                                                                      segment: transcript
-                                                                          .segments[i],
-                                                                      word:
-                                                                          word,
-                                                                      sentence:
-                                                                          sentence,
-                                                                      dictionaryService:
-                                                                          widget
-                                                                              .dictionaryService!,
-                                                                      vocabService:
-                                                                          widget
-                                                                              .vocabService!,
-                                                                    )
-                                                                : null,
-                                                          ),
-                                                  ),
-                                                  if (widget.vocabService !=
-                                                      null)
-                                                    IconButton(
-                                                      tooltip:
-                                                          'Save phrase to Vocab',
-                                                      visualDensity:
-                                                          VisualDensity.compact,
-                                                      icon: Icon(
-                                                        Icons
-                                                            .bookmark_add_outlined,
-                                                        size: 18,
-                                                        color: InnerFrenchColors
-                                                            .cream
-                                                            .withValues(
-                                                                alpha: 0.55),
+                                                          );
+                                                        },
                                                       ),
-                                                      onPressed: () {
-                                                        final seg = transcript
-                                                            .segments[i];
-                                                        final secs =
-                                                            seg.startMs ~/ 1000;
-                                                        final mm = (secs ~/ 60)
-                                                            .toString()
-                                                            .padLeft(2, '0');
-                                                        final ss = (secs % 60)
-                                                            .toString()
-                                                            .padLeft(2, '0');
-                                                        showModalBottomSheet<
-                                                            bool>(
-                                                          context: context,
-                                                          isScrollControlled:
-                                                              true,
-                                                          useSafeArea: true,
-                                                          backgroundColor:
-                                                              Colors
-                                                                  .transparent,
-                                                          builder: (_) =>
-                                                              SaveVocabSheet(
-                                                            vocabService: widget
-                                                                .vocabService!,
-                                                            initialTerm:
-                                                                seg.text,
-                                                            initialContextSentence:
-                                                                seg.text,
-                                                            sourceType:
-                                                                VocabSourceType
-                                                                    .podcast,
-                                                            sourceTitle: widget
-                                                                .episode
-                                                                .cleanTitle,
-                                                            sourceLocation:
-                                                                '${widget.episode.badgeLabel} • $mm:$ss',
-                                                          ),
-                                                        );
-                                                      },
-                                                    ),
-                                                ],
+                                                  ],
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                );
-                              },
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                           if (!_autoScrollEnabled)

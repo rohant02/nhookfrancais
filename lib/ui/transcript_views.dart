@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -758,6 +759,18 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
                           ? transcript.activeWordIndex(i, pos)
                           : -1,
                       fontSize: i == activeIdx ? 18.5 : 15.5,
+                      onLongPressWord: (widget.dictionaryService != null &&
+                              widget.vocabService != null)
+                          ? (word, sentence) => _showPodcastWordLookup(
+                                context: context,
+                                episode: widget.episode,
+                                segment: transcript.segments[i],
+                                word: word,
+                                sentence: sentence,
+                                dictionaryService: widget.dictionaryService!,
+                                vocabService: widget.vocabService!,
+                              )
+                          : null,
                     ),
                   ),
                 ),
@@ -769,13 +782,44 @@ class _InlineTranscriptCardState extends State<InlineTranscriptCard> {
   }
 }
 
-/// Renders a single transcript line with Spotify-style word-by-word karaoke highlight.
-class _SyncedSegmentText extends StatelessWidget {
+void _showPodcastWordLookup({
+  required BuildContext context,
+  required Episode episode,
+  required TranscriptSegment segment,
+  required String word,
+  required String sentence,
+  required DictionaryService dictionaryService,
+  required VocabService vocabService,
+}) {
+  final secs = segment.startMs ~/ 1000;
+  final mm = (secs ~/ 60).toString().padLeft(2, '0');
+  final ss = (secs % 60).toString().padLeft(2, '0');
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => WordLookupSheet(
+      rawWord: word,
+      contextSentence: sentence,
+      sourceType: VocabSourceType.podcast,
+      sourceTitle: episode.cleanTitle,
+      sourceLocation: '${episode.badgeLabel} • $mm:$ss',
+      dictionaryService: dictionaryService,
+      vocabService: vocabService,
+    ),
+  );
+}
+
+/// Renders a single transcript line with Spotify-style word-by-word karaoke
+/// highlight and optional long-press word lookup against the offline dictionary.
+class _SyncedSegmentText extends StatefulWidget {
   final TranscriptSegment segment;
   final bool isActive;
   final bool isPast;
   final int activeWordIndex;
   final double fontSize;
+  final void Function(String word, String sentenceContext)? onLongPressWord;
 
   const _SyncedSegmentText({
     required this.segment,
@@ -783,22 +827,92 @@ class _SyncedSegmentText extends StatelessWidget {
     required this.isPast,
     required this.activeWordIndex,
     required this.fontSize,
+    this.onLongPressWord,
   });
 
   @override
+  State<_SyncedSegmentText> createState() => _SyncedSegmentTextState();
+}
+
+class _SyncedSegmentTextState extends State<_SyncedSegmentText> {
+  final List<LongPressGestureRecognizer> _recognizers = [];
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  void _disposeRecognizers() {
+    for (final r in _recognizers) {
+      r.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  LongPressGestureRecognizer? _makeRecognizer(String word) {
+    final cb = widget.onLongPressWord;
+    if (cb == null) return null;
+    final recognizer = LongPressGestureRecognizer()
+      ..onLongPress = () => cb(word, widget.segment.text);
+    _recognizers.add(recognizer);
+    return recognizer;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    _disposeRecognizers();
+    final segment = widget.segment;
+    final isActive = widget.isActive;
+    final isPast = widget.isPast;
+    final activeWordIndex = widget.activeWordIndex;
+    final fontSize = widget.fontSize;
+
     if (!isActive || segment.words.isEmpty) {
-      return Text(
-        segment.text,
-        style: TextStyle(
-          color: isPast
-              ? InnerFrenchColors.cream.withValues(alpha: 0.48)
-              : InnerFrenchColors.cream.withValues(alpha: 0.62),
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-          height: 1.4,
-        ),
+      final baseStyle = TextStyle(
+        color: isPast
+            ? InnerFrenchColors.cream.withValues(alpha: 0.48)
+            : InnerFrenchColors.cream.withValues(alpha: 0.62),
+        fontSize: fontSize,
+        fontWeight: FontWeight.w600,
+        height: 1.4,
       );
+
+      if (widget.onLongPressWord == null) {
+        return Text(segment.text, style: baseStyle);
+      }
+
+      final wordRegex = RegExp(r"[\p{L}]+(?:['’\-][\p{L}]+)*", unicode: true);
+      final spans = <InlineSpan>[];
+      var cursor = 0;
+      for (final match in wordRegex.allMatches(segment.text)) {
+        if (match.start > cursor) {
+          spans.add(
+            TextSpan(
+              text: segment.text.substring(cursor, match.start),
+              style: baseStyle,
+            ),
+          );
+        }
+        final word = match.group(0)!;
+        spans.add(
+          TextSpan(
+            text: word,
+            style: baseStyle,
+            recognizer: _makeRecognizer(word),
+          ),
+        );
+        cursor = match.end;
+      }
+      if (cursor < segment.text.length) {
+        spans.add(
+          TextSpan(
+            text: segment.text.substring(cursor),
+            style: baseStyle,
+          ),
+        );
+      }
+      return Text.rich(TextSpan(children: spans));
     }
 
     final spans = <InlineSpan>[];
@@ -806,27 +920,32 @@ class _SyncedSegmentText extends StatelessWidget {
       final w = segment.words[i];
       final isCurrentWord = i == activeWordIndex;
       final isSpokenWord = activeWordIndex >= 0 && i < activeWordIndex;
+      final wordStyle = TextStyle(
+        color: isCurrentWord
+            ? InnerFrenchColors.mint
+            : isSpokenWord
+                ? InnerFrenchColors.cream
+                : InnerFrenchColors.cream.withValues(alpha: 0.72),
+        fontWeight: isCurrentWord ? FontWeight.w900 : FontWeight.w700,
+        backgroundColor: isCurrentWord
+            ? InnerFrenchColors.mint.withValues(alpha: 0.14)
+            : null,
+      );
 
       spans.add(
         TextSpan(
-          text: i == segment.words.length - 1 ? w.word : '${w.word} ',
-          style: TextStyle(
-            color: isCurrentWord
-                ? InnerFrenchColors.mint
-                : isSpokenWord
-                    ? InnerFrenchColors.cream
-                    : InnerFrenchColors.cream.withValues(alpha: 0.72),
-            fontWeight: isCurrentWord ? FontWeight.w900 : FontWeight.w700,
-            backgroundColor: isCurrentWord
-                ? InnerFrenchColors.mint.withValues(alpha: 0.14)
-                : null,
-          ),
+          text: w.word,
+          style: wordStyle,
+          recognizer: _makeRecognizer(w.word),
         ),
       );
+      if (i < segment.words.length - 1) {
+        spans.add(const TextSpan(text: ' '));
+      }
     }
 
-    return RichText(
-      text: TextSpan(
+    return Text.rich(
+      TextSpan(
         style: TextStyle(
           fontSize: fontSize,
           height: 1.45,
@@ -1320,58 +1439,22 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                                               0.45),
                                                             ),
                                                             onTapWord: (word,
-                                                                sentence) {
-                                                              final seg =
-                                                                  transcript
-                                                                      .segments[i];
-                                                              final secs = seg
-                                                                      .startMs ~/
-                                                                  1000;
-                                                              final mm = (secs ~/
-                                                                      60)
-                                                                  .toString()
-                                                                  .padLeft(
-                                                                      2, '0');
-                                                              final ss =
-                                                                  (secs % 60)
-                                                                      .toString()
-                                                                      .padLeft(
-                                                                          2,
-                                                                          '0');
-                                                              showModalBottomSheet<
-                                                                  void>(
-                                                                context:
-                                                                    context,
-                                                                isScrollControlled:
-                                                                    true,
-                                                                useSafeArea:
-                                                                    true,
-                                                                backgroundColor:
-                                                                    Colors
-                                                                        .transparent,
-                                                                builder: (_) =>
-                                                                    WordLookupSheet(
-                                                                  rawWord: word,
-                                                                  contextSentence:
-                                                                      sentence,
-                                                                  sourceType:
-                                                                      VocabSourceType
-                                                                          .podcast,
-                                                                  sourceTitle:
-                                                                      widget
-                                                                          .episode
-                                                                          .cleanTitle,
-                                                                  sourceLocation:
-                                                                      '${widget.episode.badgeLabel} • $mm:$ss',
-                                                                  dictionaryService:
-                                                                      widget
-                                                                          .dictionaryService!,
-                                                                  vocabService:
-                                                                      widget
-                                                                          .vocabService!,
-                                                                ),
-                                                              );
-                                                            },
+                                                                sentence) =>
+                                                                _showPodcastWordLookup(
+                                                              context: context,
+                                                              episode:
+                                                                  widget.episode,
+                                                              segment: transcript
+                                                                  .segments[i],
+                                                              word: word,
+                                                              sentence:
+                                                                  sentence,
+                                                              dictionaryService:
+                                                                  widget
+                                                                      .dictionaryService!,
+                                                              vocabService: widget
+                                                                  .vocabService!,
+                                                            ),
                                                           )
                                                         : _SyncedSegmentText(
                                                             segment: transcript
@@ -1395,6 +1478,33 @@ class _FullTranscriptSheetState extends State<FullTranscriptSheet> {
                                                                     1.5
                                                                 : _fontSize -
                                                                     1.5,
+                                                            onLongPressWord: (widget
+                                                                            .dictionaryService !=
+                                                                        null &&
+                                                                    widget.vocabService !=
+                                                                        null)
+                                                                ? (word,
+                                                                        sentence) =>
+                                                                    _showPodcastWordLookup(
+                                                                      context:
+                                                                          context,
+                                                                      episode:
+                                                                          widget
+                                                                              .episode,
+                                                                      segment: transcript
+                                                                          .segments[i],
+                                                                      word:
+                                                                          word,
+                                                                      sentence:
+                                                                          sentence,
+                                                                      dictionaryService:
+                                                                          widget
+                                                                              .dictionaryService!,
+                                                                      vocabService:
+                                                                          widget
+                                                                              .vocabService!,
+                                                                    )
+                                                                : null,
                                                           ),
                                                   ),
                                                   if (widget.vocabService !=
